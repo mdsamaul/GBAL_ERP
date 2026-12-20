@@ -1,0 +1,145 @@
+@model GCTL.Web.Models.LoginInputModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Sign in";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a2a5e" />
+    <title>@ViewData["Title"] - GCTL ERP</title>
+    <link rel="stylesheet" href="~/css/auth-login.css" asp-append-version="true" />
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-hero" aria-label="GCTL ERP">
+            <div class="login-brand" aria-label="GCTL ERP">
+                <img src="~/images/gctl-logo.png" alt="GCTL Infosys ERP" />
+            </div>
+            <div class="login-badge"><span aria-hidden="true"></span> GCTL ERP · Secure access</div>
+            <div class="login-intro">
+                <h1>Everything you need.<br />One workspace.</h1>
+                <p>Sign in to continue to your GCTL ERP workspace and shared business tools.</p>
+            </div>
+            <div class="login-features">
+                <div class="login-feature">
+                    <span class="feature-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 17h6M17 14v6" /></svg>
+                    </span>
+                    <span><strong>Connected workflows</strong><small>Work from one organized system</small></span>
+                </div>
+                <div class="login-feature">
+                    <span class="feature-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /></svg>
+                    </span>
+                    <span><strong>Clear business insights</strong><small>Find the information you need</small></span>
+                </div>
+                <div class="login-feature">
+                    <span class="feature-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+                    </span>
+                    <span><strong>Protected access</strong><small>Your account stays private</small></span>
+                </div>
+            </div>
+            <div class="login-illustration" aria-hidden="true">
+                <svg viewBox="0 0 700 190" preserveAspectRatio="xMidYMax meet">
+                    <path class="illustration-line" d="M0 164h700M28 140h130v24H28zM42 114h46v26H42zM94 114h46v26H94zM182 164V92h72v72M196 92V67h43v25M276 164V118h70v46M290 118V96h42v22M384 164V76h86v88M401 76V51h51v25M506 164v-58h72v58M522 106V86h40v20" />
+                    <path class="illustration-accent" d="M19 140h150M180 92h75M276 118h70M383 76h88M506 106h72" />
+                    <circle class="illustration-dot" cx="627" cy="68" r="30" />
+                    <path class="illustration-line" d="M615 68h24M627 56v24" />
+                </svg>
+            </div>
+        </section>
+
+        <section class="login-panel" aria-label="Sign in">
+            <div class="panel-top">
+                <span class="panel-brand">GCTL ERP</span>
+                <span class="secure-label"><span aria-hidden="true"></span> Secure sign in</span>
+            </div>
+            <div class="panel-heading">
+                <p class="eyebrow">WELCOME BACK</p>
+                <h2>Sign in to your account</h2>
+                <p class="panel-subtitle">Enter your username and password to continue.</p>
+            </div>
+
+            <form asp-controller="Account" asp-action="Login" method="post" class="login-form" autocomplete="on">
+                <input asp-for="ReturnUrl" type="hidden" />
+                <div asp-validation-summary="ModelOnly" class="login-validation-summary" role="alert"></div>
+
+                <div class="login-field">
+                    <label asp-for="UserName"></label>
+                    <div class="login-input-wrap">
+                        <svg class="leading-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+                        <input asp-for="UserName" id="txtUsername" placeholder="Enter your username" autocomplete="username" autofocus />
+                    </div>
+                    <span asp-validation-for="UserName" class="field-error"></span>
+                </div>
+
+                <div class="login-field">
+                    <label asp-for="Password"></label>
+                    <div class="login-input-wrap">
+                        <svg class="leading-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                        <input asp-for="Password" id="txtPassword" placeholder="Enter your password" autocomplete="current-password" />
+                        <button class="password-toggle" type="button" id="passwordToggle" aria-label="Show password" aria-pressed="false">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password" class="field-error"></span>
+                </div>
+
+                <div class="login-options">
+                    <label class="remember-option">
+                        <input asp-for="RememberMe" />
+                        <span>Remember me</span>
+                    </label>
+                    <div class="login-help">
+                        @if (ViewData["ShowInitialSetup"] is true)
+                        {
+                            <a class="setup-link" asp-action="Setup">First time here? Set up the first account</a>
+                        }
+                        <span class="help-text">Need access? Contact your system administrator.</span>
+                    </div>
+                </div>
+
+                <button class="login-submit" type="submit" id="loginSubmit">
+                    <span>Sign in</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </button>
+            </form>
+
+            <div class="login-footer">
+                <span>GCTL ERP · Secure access</span>
+                <span>© @DateTime.Now.Year GCTL Infosys</span>
+            </div>
+        </section>
+    </main>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+    <script>
+        (function () {
+            var password = document.getElementById('txtPassword');
+            var toggle = document.getElementById('passwordToggle');
+            var form = document.querySelector('.login-form');
+            var submit = document.getElementById('loginSubmit');
+
+            toggle.addEventListener('click', function () {
+                var showPassword = password.type === 'password';
+                password.type = showPassword ? 'text' : 'password';
+                toggle.setAttribute('aria-pressed', showPassword);
+                toggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+            });
+
+            form.addEventListener('submit', function () {
+                if (window.jQuery && $(form).valid && !$(form).valid()) {
+                    return;
+                }
+                submit.classList.add('is-loading');
+                submit.disabled = true;
+            });
+        })();
+    </script>
+</body>
+</html>
