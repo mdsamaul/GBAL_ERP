@@ -1,12 +1,11 @@
 using GCTL.Core.Errors;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
-namespace GCTL.Api.Endpoints;
+namespace GCTL.Api.Controllers;
 
-internal static class ApiErrorResults
+public abstract class ApiControllerBase : ControllerBase
 {
-    public static ProblemHttpResult From(Error error)
+    protected ObjectResult FromError(Error error)
     {
         var statusCode = error.Category switch
         {
@@ -21,9 +20,10 @@ internal static class ApiErrorResults
         {
             Status = statusCode,
             Title = statusCode >= 500 ? "The operation could not be completed." : error.Message,
-            Detail = statusCode >= 500 ? null : error.Message
+            Detail = statusCode >= 500 ? null : error.Message,
+            Instance = HttpContext.Request.Path
         };
         details.Extensions["code"] = error.Code;
-        return TypedResults.Problem(details);
+        return new ObjectResult(details) { StatusCode = statusCode };
     }
 }
