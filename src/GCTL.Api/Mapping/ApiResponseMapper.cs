@@ -2,7 +2,7 @@ using GCTL.Api.Contracts;
 using GCTL.Core.Auditing;
 using GCTL.Core.Identity;
 
-namespace GCTL.Api.Endpoints;
+namespace GCTL.Api.Mapping;
 
 internal static class ApiResponseMapper
 {

@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using GCTL.Api.Endpoints;
+using GCTL.Api.Middleware;
 using GCTL.Data.Persistence;
 using GCTL.Service;
 using GCTL.Service.Identity;
@@ -9,9 +9,13 @@ using Microsoft.AspNetCore.Identity;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+builder.Services
+    .AddControllers(options => options.Filters.AddService<ApiAntiforgeryFilter>())
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddScoped<ApiAntiforgeryFilter>();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
-builder.Services.AddValidation();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
@@ -20,8 +24,6 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 });
-builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddApplicationServices();
 builder.Services.AddData(builder.Configuration);
 builder.Services
@@ -65,10 +67,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
-app.MapAuthenticationEndpoints();
-app.MapUserEndpoints();
-app.MapRoleEndpoints();
-app.MapAuditEndpoints();
+app.MapControllers();
 
 app.Run();
 
