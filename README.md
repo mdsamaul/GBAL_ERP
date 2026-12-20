@@ -102,6 +102,15 @@ After setup, sign in at `/Account/Login` with the username and password you
 created; legacy GCTL ERP credentials will not work unless recreated in this
 database.
 
+## Git workflow
+
+- `main` is the release branch; `dev` is the integration branch.
+- Start each task from the latest `dev` and create a task branch named
+  `feature/<task-name>` (for example, `feature/login-layout`).
+- Push the task branch and merge it into `dev` through a pull request.
+- Release from `dev` to `main` through a separate pull request.
+- Avoid committing task work directly to `main` or `dev`.
+
 ## Test and build
 
 ```powershell

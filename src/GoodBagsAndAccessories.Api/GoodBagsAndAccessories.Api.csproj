@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>GoodBagsAndAccessories-Api</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GoodBagsAndAccessories.Core\GoodBagsAndAccessories.Core.csproj" />
+    <ProjectReference Include="..\GoodBagsAndAccessories.Service\GoodBagsAndAccessories.Service.csproj" />
+    <ProjectReference Include="..\GoodBagsAndAccessories.Data\GoodBagsAndAccessories.Data.csproj" />
+  </ItemGroup>
+
+</Project>

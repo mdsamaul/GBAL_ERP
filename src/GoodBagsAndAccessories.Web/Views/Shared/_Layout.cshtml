@@ -1,0 +1,192 @@
+﻿@{
+    var controllerName = ViewContext.RouteData.Values["controller"]?.ToString();
+    var actionName = ViewContext.RouteData.Values["action"]?.ToString();
+    var loginUserName = User.Identity?.Name ?? "User";
+    var loginUserInitial = string.IsNullOrWhiteSpace(loginUserName)
+        ? "U"
+        : loginUserName.Trim()[0].ToString().ToUpperInvariant();
+    var isDashboard = string.Equals(controllerName, "Home", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(actionName, "Index", StringComparison.OrdinalIgnoreCase);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - GCTL ERP</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/datatables/css/dataTables.bootstrap5.min.css" />
+    <link rel="stylesheet" href="~/lib/select2/css/select2.min.css" />
+    <link rel="stylesheet" href="~/lib/toastr/css/toastr.min.css" />
+    <link rel="stylesheet" href="~/js/layout/flatpickr/flatpickr.min.css" />
+    <link rel="stylesheet" href="~/lib/custom-select-2/custom-select-2.css" />
+    <link rel="stylesheet" href="~/lib/custom-datepicker/custom-datepicker.css" />
+    <link rel="stylesheet" href="~/lib/custom-inline-timepicker/custom-inline-timepicker.css" />
+    <link rel="stylesheet" href="~/lib/custom-table-dropdown/custom-table-dropdown.css" />
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/toolbars.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/custom/custom-datatable.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/gctl-shell.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/GoodBagsAndAccessories.Web.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell" id="appWrapper">
+        <aside class="app-sidebar" id="appSidebar">
+            <div class="sidebar-header">
+                <a class="sidebar-logo" asp-controller="Home" asp-action="Index" aria-label="GCTL ERP home">
+                    <img src="~/images/gctl-logo.png" alt="GCTL Infosys ERP" class="sidebar-logo-img" />
+                    <span class="sidebar-brand-text">GCTL ERP</span>
+                    <span class="sidebar-collapsed-mark" aria-hidden="true">G</span>
+                </a>
+            </div>
+            <div class="sidebar-section-label">WORKSPACE</div>
+            <nav class="app-navigation" aria-label="Main navigation">
+                <a class="app-nav-link @(controllerName == "Home" ? "active" : "")"
+                   asp-controller="Home" asp-action="Index" title="Dashboard">
+                    <svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+                        <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+                        <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+                        <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+                    </svg>
+                    <span class="app-nav-text">Dashboard</span>
+                </a>
+                <a class="app-nav-link @(controllerName == "Components" ? "active" : "")"
+                   asp-controller="Components" asp-action="Index" title="Shared components">
+                    <svg class="app-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 5.5h6v6H4zM14 5.5h6v6h-6zM4 15.5h6v4H4zM14 15.5h6v4h-6z" />
+                    </svg>
+                    <span class="app-nav-text">Shared components</span>
+                </a>
+                <p class="nav-search-empty" id="navSearchEmpty" hidden>No matching pages</p>
+            </nav>
+            <div class="app-sidebar-footer">
+                <span class="sidebar-footer-mark" aria-hidden="true">G</span>
+                <span class="sidebar-footer-text">GCTL ERP<br /><small>Shared application UI</small></span>
+            </div>
+        </aside>
+        <button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Close navigation"></button>
+        <div class="app-main">
+            <header class="app-topbar">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle-btn" type="button" id="sidebarToggle"
+                            aria-label="Toggle navigation" aria-expanded="true" aria-controls="appSidebar">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                    <div class="topbar-search">
+                        <input type="search" placeholder="Search..." aria-label="Search navigation" />
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="10.8" cy="10.8" r="6.3" />
+                            <path d="m15.5 15.5 4.2 4.2" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="topbar-center">
+                    @if (!isDashboard)
+                    {
+                        <div class="topbar-date-pill">
+                            <span id="topbarClock">@DateTime.Now.ToString("ddd, MMM d, yyyy, hh:mm:ss tt")</span>
+                        </div>
+                    }
+                </div>
+                <div class="topbar-right">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <div class="user-profile-nav">
+                            <span class="user-nav-avatar-initial" aria-hidden="true">@loginUserInitial</span>
+                            <span class="user-nav-welcome">Welcome @loginUserName</span>
+                        </div>
+                        <span class="topbar-divider" aria-hidden="true"></span>
+                        <a class="topbar-action" asp-controller="Account" asp-action="ChangePassword" title="Change password">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="8" cy="15" r="4" />
+                                <path d="m11 12 8-8 2 2-2 2 2 2-3 3-2-2-2 2" />
+                            </svg>
+                            <span>Change password</span>
+                        </a>
+                        <span class="topbar-divider" aria-hidden="true"></span>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="topbar-logout-form">
+                            <button type="submit" class="topbar-logout" title="Sign out">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+                                    <path d="M14 8l4 4-4 4M18 12H9" />
+                                </svg>
+                                <span>Sign out</span>
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="topbar-action" asp-controller="Account" asp-action="Login">Sign in</a>
+                    }
+                </div>
+            </header>
+            <main role="main" class="app-content">
+                @if (controllerName != "Home" || actionName != "Index")
+                {
+                    <nav aria-label="Breadcrumb" class="app-breadcrumb">
+                        <a asp-controller="Home" asp-action="Index">Dashboard</a>
+                        <span aria-hidden="true">/</span>
+                        <span aria-current="page">@ViewData["Title"]</span>
+                    </nav>
+                }
+                @if (TempData["SuccessMessage"] is string successMessage)
+                {
+                    <div class="alert alert-success alert-dismissible fade show" role="status">
+                        @successMessage
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+            <footer class="app-footer">
+                <span>GCTL ERP</span>
+                <span>Shared application foundation</span>
+            </footer>
+        </div>
+    </div>
+    <div id="baseModalStack"></div>
+    <div class="modal fade" id="baseDeleteModal" tabindex="-1" aria-labelledby="baseDeleteTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="baseDeleteTitle">Confirm action</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="title mb-0">Are you sure you want to delete this item?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger js-base-delete-confirm">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/datatables/js/jquery.dataTables.min.js"></script>
+    <script src="~/lib/datatables/js/dataTables.bootstrap5.min.js"></script>
+    <script src="~/lib/select2/js/select2.min.js"></script>
+    <script src="~/lib/custom-select-2/custom-select-2.js"></script>
+    <script src="~/lib/custom-datepicker/custom-datepicker.js"></script>
+    <script src="~/js/layout/flatpickr/flatpickr.min.js"></script>
+    <script src="~/js/layout/flatpickerauto.js"></script>
+    <script src="~/lib/custom-inline-timepicker/custom-inline-timepicker.js"></script>
+    <script src="~/lib/custom-table-dropdown/custom-table-dropdown.js"></script>
+    <script src="~/lib/toastr/js/toastr.min.js"></script>
+    <script src="~/ajax/base-ajax.js"></script>
+    <script src="~/js/layout/select2/js/custom-select-2.js"></script>
+    <script src="~/js/datatable/custom-datatable.js"></script>
+    <script src="~/js/modal/base-modal.js"></script>
+    <script src="~/js/modal/base-delete.js"></script>
+    <script src="~/js/pages/app.input.validation.js"></script>
+    <script src="~/js/layout/enter-navigation.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

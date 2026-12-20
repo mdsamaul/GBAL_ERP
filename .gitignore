@@ -1,0 +1,20 @@
+## Build output
+**/bin/
+**/obj/
+**/artifacts/
+
+## IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+## Local configuration and secrets
+appsettings.*.local.json
+*.secrets.json
+
+## User data
+*.db
+*.db-shm
+*.db-wal
+

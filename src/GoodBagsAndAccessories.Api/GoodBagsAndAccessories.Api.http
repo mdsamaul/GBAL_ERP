@@ -1,0 +1,5 @@
+@GoodBagsAndAccessories.Api_HostAddress = https://localhost:7001
+
+GET {{GoodBagsAndAccessories.Api_HostAddress}}/health
+
+###
