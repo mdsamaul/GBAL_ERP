@@ -67,6 +67,10 @@
             <form asp-controller="Account" asp-action="Login" method="post" class="login-form" autocomplete="on">
                 <input asp-for="ReturnUrl" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="login-validation-summary" role="alert"></div>
+                @if (TempData["ErrorMessage"] is string errorMessage)
+                {
+                    <div class="login-validation-summary" role="alert">@errorMessage</div>
+                }
 
                 <div class="login-field">
                     <label asp-for="UserName"></label>

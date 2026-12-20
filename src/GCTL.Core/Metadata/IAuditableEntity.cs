@@ -1,9 +1,5 @@
 namespace GCTL.Core.Metadata;
 
-public interface IAuditableEntity : IEntity
+public interface IAuditableEntity : IEntity, IAuditableEntity<Guid>
 {
-    DateTimeOffset CreatedAtUtc { get; }
-    DateTimeOffset? UpdatedAtUtc { get; }
-    string? CreatedBy { get; }
-    string? UpdatedBy { get; }
 }

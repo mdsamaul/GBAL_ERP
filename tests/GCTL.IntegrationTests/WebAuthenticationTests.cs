@@ -25,7 +25,7 @@ public sealed class WebAuthenticationTests : IClassFixture<WebApplicationFactory
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Sign in", content);
         Assert.Contains("GCTL ERP", content);
-        Assert.Contains("First time here? Set up the first account", content);
+        Assert.DoesNotContain("First time here? Set up the first account", content);
     }
 
     [Theory]
