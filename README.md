@@ -10,16 +10,20 @@ assets, or workflows.
 
 ```text
 src/
-  GoodBagsAndAccessories.Core       Shared results and validation-safe primitives
-  GoodBagsAndAccessories.Service    Application services and registrations
-  GoodBagsAndAccessories.Data       EF Core SQL Server persistence foundation
-  GoodBagsAndAccessories.Api        ASP.NET Core Web API
-  GoodBagsAndAccessories.Web        ASP.NET Core MVC starter
+  GCTL.Core                         Shared results and validation-safe primitives
+  GCTL.Service                      Application services and registrations
+  GCTL.Data                         EF Core SQL Server persistence foundation
+  GCTL.Api                          ASP.NET Core Web API
+  GCTL.Web                          ASP.NET Core MVC starter
 tests/
-  GoodBagsAndAccessories.Core.Tests
-  GoodBagsAndAccessories.Service.Tests
-  GoodBagsAndAccessories.IntegrationTests
+  GCTL.Core.Tests
+  GCTL.Service.Tests
+  GCTL.IntegrationTests
 ```
+
+Project directories, project files, assembly names, and namespaces use the
+`GCTL.*` names. The existing `UserSecretsId` values are intentionally retained
+so locally stored secrets remain available.
 
 The Core and Service layers intentionally contain no company-specific entities
 or workflows. Add those only when the new application's requirements are known.
@@ -43,13 +47,13 @@ development settings contain a local SQL Server connection-string example
 without credentials. Override it with User Secrets:
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your connection string>" --project src\GoodBagsAndAccessories.Api
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your connection string>" --project src\GoodBagsAndAccessories.Web
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your connection string>" --project src\GCTL.Api\GCTL.Api.csproj
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your connection string>" --project src\GCTL.Web\GCTL.Web.csproj
 ```
 
 In this local workspace, the API and MVC User Secrets are configured to use
-the same SQL Server connection and the separate `GoodBagsAndAccessoriesBase`
-database. Credentials are kept out of the checked-in settings files.
+the same SQL Server connection and the separate GCTL ERP development database.
+Credentials are kept out of the checked-in settings files.
 
 For deployments, supply the same setting through the environment variable
 `ConnectionStrings__DefaultConnection` or the deployment's secret manager.
@@ -58,7 +62,7 @@ page. The initial Identity schema migration is included. Apply it before
 deploying the MVC app:
 
 ```powershell
-dotnet ef database update --project src\GoodBagsAndAccessories.Data --startup-project src\GoodBagsAndAccessories.Web
+dotnet ef database update --project src\GCTL.Data\GCTL.Data.csproj --startup-project src\GCTL.Web\GCTL.Web.csproj
 ```
 
 When changing the data model, create a new migration with
@@ -91,8 +95,8 @@ Change the shared navigation and add application-specific pages as needed.
 
 ```powershell
 dotnet restore GoodBagsAndAccessories.sln
-dotnet run --project src\GoodBagsAndAccessories.Api
-dotnet run --project src\GoodBagsAndAccessories.Web
+dotnet run --project src\GCTL.Api\GCTL.Api.csproj
+dotnet run --project src\GCTL.Web\GCTL.Web.csproj
 ```
 
 The API exposes `/health` and a development-only OpenAPI document at
@@ -106,15 +110,45 @@ database.
 
 - `main` is the release branch; `dev` is the integration branch.
 - Start each task from the latest `dev` and create a task branch named
-  `feature/<task-name>` (for example, `feature/login-layout`).
-- Push the task branch and merge it into `dev` through a pull request.
-- Release from `dev` to `main` through a separate pull request.
-- Avoid committing task work directly to `main` or `dev`.
+  `feature/<task-name>` (for example, `feature/login-layout`):
+
+  ```powershell
+  git switch dev
+  git pull --ff-only origin dev
+  git switch -c feature/<task-name>
+  ```
+
+- Commit and push task work to its own branch, then open a pull request from
+  `feature/<task-name>` into `dev`:
+
+  ```powershell
+  git add .
+  git commit -m "<task summary>"
+  git push -u origin feature/<task-name>
+  ```
+
+- Merge the task pull request into `dev`. Do not push task changes directly to
+  `dev`. Keep the task branch until you have completed this post-merge sync:
+
+  ```powershell
+  git switch dev
+  git pull --ff-only origin dev
+  git switch feature/<task-name>
+  git pull --no-rebase origin dev
+  git push origin feature/<task-name>
+  ```
+
+- For the next task, always create a fresh branch from the latest `dev` and
+  repeat this cycle. If `main` contains changes missing from `dev`, bring them
+  into `dev` through a `main` → `dev` pull request before branching.
+- Release from `dev` to `main` through a separate pull request. Never push
+  task changes directly to `main` or `dev`.
 
 ## Test and build
 
 ```powershell
-dotnet test GoodBagsAndAccessories.sln
+dotnet restore GoodBagsAndAccessories.sln
 dotnet build GoodBagsAndAccessories.sln --no-restore
+dotnet test GoodBagsAndAccessories.sln --no-build
 ```
 "# GBAL_ERP" 

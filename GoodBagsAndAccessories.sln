@@ -5,23 +5,23 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.Core", "src\GoodBagsAndAccessories.Core\GoodBagsAndAccessories.Core.csproj", "{E9953A24-742C-4772-8470-78C143062CEF}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.Core", "src\GCTL.Core\GCTL.Core.csproj", "{E9953A24-742C-4772-8470-78C143062CEF}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.Service", "src\GoodBagsAndAccessories.Service\GoodBagsAndAccessories.Service.csproj", "{4E708476-72D1-4DD0-BB4D-0393905A1405}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.Service", "src\GCTL.Service\GCTL.Service.csproj", "{4E708476-72D1-4DD0-BB4D-0393905A1405}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.Data", "src\GoodBagsAndAccessories.Data\GoodBagsAndAccessories.Data.csproj", "{14CCCB72-D370-4BC8-A7AA-CDF8B42648DD}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.Data", "src\GCTL.Data\GCTL.Data.csproj", "{14CCCB72-D370-4BC8-A7AA-CDF8B42648DD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.Api", "src\GoodBagsAndAccessories.Api\GoodBagsAndAccessories.Api.csproj", "{A993494A-D848-4C12-8FE3-E7F8C8F8024B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.Api", "src\GCTL.Api\GCTL.Api.csproj", "{A993494A-D848-4C12-8FE3-E7F8C8F8024B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.Web", "src\GoodBagsAndAccessories.Web\GoodBagsAndAccessories.Web.csproj", "{22C786B0-9A72-4425-8D94-57D4DB7A28DB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.Web", "src\GCTL.Web\GCTL.Web.csproj", "{22C786B0-9A72-4425-8D94-57D4DB7A28DB}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.Core.Tests", "tests\GoodBagsAndAccessories.Core.Tests\GoodBagsAndAccessories.Core.Tests.csproj", "{17D1609B-750D-49DF-87C3-B096E0323525}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.Core.Tests", "tests\GCTL.Core.Tests\GCTL.Core.Tests.csproj", "{17D1609B-750D-49DF-87C3-B096E0323525}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.Service.Tests", "tests\GoodBagsAndAccessories.Service.Tests\GoodBagsAndAccessories.Service.Tests.csproj", "{8DC96F68-0BC7-4491-BBD5-6202AC07B85F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.Service.Tests", "tests\GCTL.Service.Tests\GCTL.Service.Tests.csproj", "{8DC96F68-0BC7-4491-BBD5-6202AC07B85F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoodBagsAndAccessories.IntegrationTests", "tests\GoodBagsAndAccessories.IntegrationTests\GoodBagsAndAccessories.IntegrationTests.csproj", "{5E2C5CEE-C1A6-4E86-8437-903BA305C2B2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GCTL.IntegrationTests", "tests\GCTL.IntegrationTests\GCTL.IntegrationTests.csproj", "{5E2C5CEE-C1A6-4E86-8437-903BA305C2B2}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

@@ -1,0 +1,97 @@
+@model GCTL.Web.Models.InitialAccountInputModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Initial account setup";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a2a5e" />
+    <title>@ViewData["Title"] - GCTL ERP</title>
+    <link rel="stylesheet" href="~/css/auth-login.css" asp-append-version="true" />
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-hero" aria-label="GCTL ERP">
+            <div class="login-brand" aria-label="GCTL ERP">
+                <img src="~/images/gctl-logo.png" alt="GCTL Infosys ERP" />
+            </div>
+            <div class="login-badge"><span aria-hidden="true"></span> One-time development setup</div>
+            <div class="login-intro">
+                <h1>Set up your<br />workspace.</h1>
+                <p>Create the first account for this development database. This setup closes once an account exists.</p>
+            </div>
+            <div class="login-illustration" aria-hidden="true">
+                <svg viewBox="0 0 700 190" preserveAspectRatio="xMidYMax meet">
+                    <path class="illustration-line" d="M0 164h700M28 140h130v24H28zM42 114h46v26H42zM94 114h46v26H94zM182 164V92h72v72M196 92V67h43v25M276 164V118h70v46M290 118V96h42v22M384 164V76h86v88M401 76V51h51v25M506 164v-58h72v58M522 106V86h40v20" />
+                    <path class="illustration-accent" d="M19 140h150M180 92h75M276 118h70M383 76h88M506 106h72" />
+                    <circle class="illustration-dot" cx="627" cy="68" r="30" />
+                    <path class="illustration-line" d="M615 68h24M627 56v24" />
+                </svg>
+            </div>
+        </section>
+        <section class="login-panel" aria-label="Create first account">
+            <div class="panel-top">
+                <span class="panel-brand">GCTL ERP</span>
+                <a class="back-to-login" asp-action="Login">Back to sign in</a>
+            </div>
+            <div class="panel-heading">
+                <p class="eyebrow">FIRST RUN</p>
+                <h2>Create the first account</h2>
+                <p class="panel-subtitle">Use a strong password with at least 12 characters.</p>
+            </div>
+            <form asp-action="Setup" method="post" class="login-form" autocomplete="on">
+                <div asp-validation-summary="ModelOnly" class="login-validation-summary" role="alert"></div>
+                <div class="login-field">
+                    <label asp-for="DisplayName"></label>
+                    <div class="login-input-wrap">
+                        <input asp-for="DisplayName" autocomplete="name" autofocus />
+                    </div>
+                    <span asp-validation-for="DisplayName" class="field-error"></span>
+                </div>
+                <div class="login-field">
+                    <label asp-for="UserName"></label>
+                    <div class="login-input-wrap">
+                        <input asp-for="UserName" autocomplete="username" />
+                    </div>
+                    <span asp-validation-for="UserName" class="field-error"></span>
+                </div>
+                <div class="login-field">
+                    <label asp-for="Email"></label>
+                    <div class="login-input-wrap">
+                        <input asp-for="Email" autocomplete="email" />
+                    </div>
+                    <span asp-validation-for="Email" class="field-error"></span>
+                </div>
+                <div class="login-field">
+                    <label asp-for="Password"></label>
+                    <div class="login-input-wrap">
+                        <input asp-for="Password" autocomplete="new-password" />
+                    </div>
+                    <span asp-validation-for="Password" class="field-error"></span>
+                </div>
+                <div class="login-field">
+                    <label asp-for="ConfirmPassword"></label>
+                    <div class="login-input-wrap">
+                        <input asp-for="ConfirmPassword" autocomplete="new-password" />
+                    </div>
+                    <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+                </div>
+                <button class="login-submit" type="submit">
+                    <span>Create account</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </button>
+            </form>
+            <div class="login-footer">
+                <span>GCTL ERP · Secure access</span>
+                <span>© @DateTime.Now.Year GCTL Infosys</span>
+            </div>
+        </section>
+    </main>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+</body>
+</html>

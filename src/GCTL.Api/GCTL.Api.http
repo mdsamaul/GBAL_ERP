@@ -1,0 +1,5 @@
+@GCTL.Api_HostAddress = https://localhost:7001
+
+GET {{GCTL.Api_HostAddress}}/health
+
+###
