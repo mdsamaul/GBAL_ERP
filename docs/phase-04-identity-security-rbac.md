@@ -124,19 +124,25 @@ It does not drop existing tables. Legacy users receive the safe
 
 The reviewed migration is
 `20261220092559_IdentityRbacAuditFoundation`. It was scaffolded with EF Core
-10 and **was not applied** to any database. It inserts only deterministic
-system-role and permission catalog definitions plus Super Admin permission
-assignments. Review it against the target database and existing user/role
-data before a separately approved deployment. The local `dotnet-ef` tool is
-10.0.9 while runtime packages are 10.0.16; migration scaffolding succeeded
-with a tooling-version warning.
+10 and inserts only deterministic system-role and permission catalog
+definitions plus Super Admin permission assignments. After a later, explicit
+user request to run the migration, the approved
+`GCTL_ERP_DB_GoodBagsAndAccessories_26` database was created if absent and
+both `20261220072255_InitialIdentitySchema` and
+`20261220092559_IdentityRbacAuditFoundation` were applied. The migration
+history, added user metadata column, and RBAC/audit tables were verified.
+No existing business tables were dropped. The database had zero Identity
+users at the last verification; create the first local development account
+through `/Account/Setup`.
 
-`ApplicationDbContextDesignTimeFactory` configures the SQL Server provider
-with a null connection string solely for design-time model/migration
-generation. It cannot connect to a database. Runtime hosts still require
-`ConnectionStrings:DefaultConnection`. The existing Development configuration
-uses local SQL Server LocalDB with integrated authentication; production
-connection details must come from environment configuration, user secrets, or
+The local `dotnet-ef` tool is 10.0.9 while runtime packages are 10.0.16; the
+migration command completed with a tooling-version warning.
+
+`ApplicationDbContextDesignTimeFactory` reads
+`ConnectionStrings__DefaultConnection` from the process environment for EF
+Core commands. Runtime hosts read the same setting through standard
+configuration. Local development uses a Windows user environment variable;
+production connection details must come from hosting environment secrets or
 an approved secret provider. Do not commit credentials.
 
 ## Email confirmation and deployment integration
@@ -165,7 +171,7 @@ rejection, and last-Super-Admin protection. The test provider is test-only;
 production persistence remains SQL Server.
 
 The phase also retains the Phase 03 Core tests and existing Web integration
-tests. Required repository validation is restore, full solution build, full
+tests. Repository validation includes restore, full solution build, full
 solution tests, project/reference resolution, naming and secret review, and
-`git diff --check`. No database connection or migration application is part
-of these checks.
+`git diff --check`. Tests use an isolated in-memory provider and do not apply
+database migrations.

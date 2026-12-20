@@ -42,24 +42,21 @@ database.
 ## Configure the database
 
 The API and MVC projects use `ConnectionStrings:DefaultConnection` for
-`ApplicationDbContext` (the MVC context also stores Identity data). Their
-development settings contain a local SQL Server connection-string example
-without credentials. Override it with User Secrets:
+`ApplicationDbContext` (the MVC context also stores Identity data). For local
+development on Windows, set a user environment variable through **Edit
+environment variables for your account**:
 
-```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your connection string>" --project src\GCTL.Api\GCTL.Api.csproj
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your connection string>" --project src\GCTL.Web\GCTL.Web.csproj
-```
+- Variable name: `ConnectionStrings__DefaultConnection`
+- Variable value:
+  `Server=<your SQL Server host>,<port>;Database=GCTL_ERP_DB_GoodBagsAndAccessories_26;User Id=<your SQL login>;Password=<your SQL password>;TrustServerCertificate=True;MultipleActiveResultSets=true`
 
-In this local workspace, the API and MVC User Secrets are configured to use
-the same SQL Server connection and the separate GCTL ERP development database.
-Credentials are kept out of the checked-in settings files.
-
-For deployments, supply the same setting through the environment variable
-`ConnectionStrings__DefaultConnection` or the deployment's secret manager.
-No database connection is made by the API liveness endpoint or the MVC login
-page. The initial Identity schema migration is included. Apply it before
-deploying the MVC app:
+The launch profiles do not override this value. Restart Visual Studio after
+adding or changing the variable. For deployments, configure the same variable
+in the hosting environment's secret settings; do not put the password in
+checked-in settings or the publish package.
+The API liveness endpoint and MVC login page do not connect to the database
+until an operation requires persistence. Identity schema migrations are
+included. Apply pending migrations before deploying the MVC app:
 
 ```powershell
 dotnet ef database update --project src\GCTL.Data\GCTL.Data.csproj --startup-project src\GCTL.Web\GCTL.Web.csproj

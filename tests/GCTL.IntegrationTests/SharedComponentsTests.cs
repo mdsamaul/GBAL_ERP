@@ -34,6 +34,18 @@ public sealed class SharedComponentsTests : IClassFixture<AuthenticatedWebApplic
     }
 
     [Fact]
+    public async Task SharedComponentsMenuItem_OpensItsControllerPage()
+    {
+        var response = await client.GetAsync("/Components");
+        var content = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("href=\"/Components\"", content);
+        Assert.Contains("title=\"Shared components\"", content);
+        Assert.Contains("Shared components", content);
+    }
+
+    [Fact]
     public async Task GridData_ReturnsGenericExampleRows()
     {
         var response = await client.GetAsync("/Components/GridData");
