@@ -5,4 +5,8 @@ namespace GCTL.Web.Models;
 
 public sealed record UsersIndexViewModel(
     PaginationResponse<IdentityUserProfile> UsersPage,
-    string? SearchTerm);
+    string? SearchTerm,
+    bool CanCreate,
+    bool CanUpdate,
+    bool CanDelete,
+    bool CanAssignRoles);

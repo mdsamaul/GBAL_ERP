@@ -5,6 +5,8 @@ namespace GCTL.Core.Identity;
 
 public interface IIdentityManagementStore
 {
+    Task<IdentityUserStatistics> GetUserStatisticsAsync(CancellationToken cancellationToken);
+
     Task<PaginationResponse<IdentityUserProfile>> GetUsersAsync(
         PaginationRequest request,
         CancellationToken cancellationToken);

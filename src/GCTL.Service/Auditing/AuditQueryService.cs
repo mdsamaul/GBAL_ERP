@@ -6,6 +6,9 @@ namespace GCTL.Service.Auditing;
 internal sealed class AuditQueryService(IAuditEventQueryStore store)
     : IAuditQueryService
 {
+    public Task<AuditEventSummary?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        store.GetByIdAsync(id, cancellationToken);
+
     public Task<PaginationResponse<AuditEventSummary>> SearchAsync(
         AuditSearchQuery query,
         PaginationRequest request,

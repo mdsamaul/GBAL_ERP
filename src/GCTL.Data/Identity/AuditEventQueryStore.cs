@@ -8,6 +8,23 @@ namespace GCTL.Data.Identity;
 internal sealed class AuditEventQueryStore(ApplicationDbContext dbContext)
     : IAuditEventQueryStore
 {
+    public Task<AuditEventSummary?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        dbContext.AuditEvents
+            .AsNoTracking()
+            .Where(auditEvent => auditEvent.Id == id)
+            .Select(auditEvent => new AuditEventSummary(
+                auditEvent.Id,
+                auditEvent.ActorUserId,
+                auditEvent.Action,
+                auditEvent.Module,
+                auditEvent.EntityName,
+                auditEvent.EntityId,
+                auditEvent.TimestampUtc,
+                auditEvent.CorrelationId,
+                auditEvent.IpAddress,
+                auditEvent.ChangeMetadata))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<PaginationResponse<AuditEventSummary>> SearchAsync(
         AuditSearchQuery query,
         PaginationRequest request,

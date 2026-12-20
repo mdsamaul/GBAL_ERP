@@ -44,6 +44,7 @@ public sealed class ApiControllerArchitectureTests
             ("/api/roles/{roleId}", "delete", "DeleteGctlRole"),
             ("/api/roles/{roleId}/permissions", "post", "AssignGctlRolePermission"),
             ("/api/roles/{roleId}/permissions/{permissionName}", "delete", "RemoveGctlRolePermission"),
+            ("/api/audit/{id}", "get", "GetGctlAuditEvent"),
             ("/api/audit", "get", "SearchGctlAuditEvents")
         };
 

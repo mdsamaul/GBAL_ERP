@@ -8,11 +8,15 @@
 }
 
 <div class="container-fluid py-3">
-    <div class="mb-4">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
         <div>
             <h1 class="h3 mb-1">Users</h1>
             <p class="text-secondary mb-0">Search and review registered user accounts.</p>
         </div>
+        @if (Model.CanCreate)
+        {
+            <a class="btn btn-primary" asp-controller="Users" asp-action="Create">Create user</a>
+        }
     </div>
 
     <section class="card shadow-sm">
@@ -52,6 +56,7 @@
                                 <th scope="col">Job title</th>
                                 <th scope="col">Status</th>
                                 <th scope="col">Roles</th>
+                                <th scope="col" class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -73,6 +78,22 @@
                                     <td>@(user.JobTitle ?? "Not set")</td>
                                     <td><span class="badge @statusClass">@user.Status</span></td>
                                     <td>@(user.Roles.Count == 0 ? "No roles" : string.Join(", ", user.Roles))</td>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                            <a class="btn btn-sm btn-outline-primary"
+                                               asp-controller="Users" asp-action="Details" asp-route-id="@user.Id">View</a>
+                                            @if (Model.CanUpdate)
+                                            {
+                                                <a class="btn btn-sm btn-outline-secondary"
+                                                   asp-controller="Users" asp-action="Edit" asp-route-id="@user.Id">Edit</a>
+                                            }
+                                            @if (Model.CanDelete)
+                                            {
+                                                <a class="btn btn-sm btn-outline-danger"
+                                                   asp-controller="Users" asp-action="Delete" asp-route-id="@user.Id">Delete</a>
+                                            }
+                                        </div>
+                                    </td>
                                 </tr>
                             }
                         </tbody>

@@ -15,6 +15,23 @@ public sealed class AuditController(IAuditQueryService auditQueryService)
     : ApiControllerBase
 {
     [Authorize(Policy = "Permission:Audit.View")]
+    [HttpGet("{id:guid}")]
+    [EndpointName("GetGctlAuditEvent")]
+    [EndpointSummary("Get a read-only audit event by its identifier.")]
+    [EndpointDescription("Returns safe event metadata; recorded change details contain field names only.")]
+    [ProducesResponseType<AuditEventResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AuditEventResponse>> Get(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var auditEvent = await auditQueryService.GetByIdAsync(id, cancellationToken);
+        return auditEvent is null
+            ? NotFound()
+            : Ok(ApiResponseMapper.ToResponse(auditEvent));
+    }
+
+    [Authorize(Policy = "Permission:Audit.View")]
     [HttpGet]
     [EndpointName("SearchGctlAuditEvents")]
     [EndpointSummary("Search append-only audit events with server-side pagination.")]

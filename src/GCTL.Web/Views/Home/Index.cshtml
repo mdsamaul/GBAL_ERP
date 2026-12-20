@@ -1,9 +1,121 @@
-﻿@{
+﻿@model GCTL.Web.Models.DashboardViewModel
+@{
     ViewData["Title"] = "Application starter";
 }
 
-<div class="text-center">
-    <h1 class="display-4">GCTL ERP</h1>
-    <p>Your ERP foundation is ready for application-specific pages and workflows.</p>
-    <a class="btn btn-primary" asp-controller="Components" asp-action="Index">Explore shared components</a>
+<div class="container-fluid py-3">
+    <div class="mb-4">
+        <h1 class="h3 mb-1">GCTL ERP dashboard</h1>
+        <p class="text-secondary mb-0">Account and security activity available to your permissions.</p>
+    </div>
+
+    <div class="row g-3 mb-4">
+        @if (Model.TotalUsers.HasValue)
+        {
+            <div class="col-sm-6 col-xl-3">
+                <section class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-secondary">Total users</div>
+                        <div class="display-6 fw-semibold">@Model.TotalUsers</div>
+                    </div>
+                </section>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <section class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-secondary">Active users</div>
+                        <div class="display-6 fw-semibold">@Model.ActiveUsers</div>
+                    </div>
+                </section>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <section class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-secondary">Inactive users</div>
+                        <div class="display-6 fw-semibold">@Model.InactiveUsers</div>
+                    </div>
+                </section>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <section class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-secondary">Pending activation</div>
+                        <div class="display-6 fw-semibold">@Model.PendingUsers</div>
+                    </div>
+                </section>
+            </div>
+        }
+        @if (Model.TotalRoles.HasValue)
+        {
+            <div class="col-sm-6 col-xl-3">
+                <section class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-secondary">Total roles</div>
+                        <div class="display-6 fw-semibold">@Model.TotalRoles</div>
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        @if (Model.CanCreateUsers)
+        {
+            <a class="btn btn-primary" asp-controller="Users" asp-action="Create">Create user</a>
+        }
+        @if (Model.CanCreateRoles)
+        {
+            <a class="btn btn-outline-primary" asp-controller="Roles" asp-action="Create">Create role</a>
+        }
+        @if (Model.CanViewAudit)
+        {
+            <a class="btn btn-outline-secondary" asp-controller="Audit" asp-action="Index">View audit log</a>
+        }
+    </div>
+
+    @if (Model.CanViewAudit)
+    {
+        <section class="card shadow-sm">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between">
+                <h2 class="h5 mb-0">Recent audit activity</h2>
+                <a asp-controller="Audit" asp-action="Index">View all</a>
+            </div>
+            <div class="card-body">
+                @if (Model.RecentAuditEvents.Count == 0)
+                {
+                    <p class="text-secondary mb-0">No audit activity is available.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Time (UTC)</th>
+                                    <th scope="col">Actor</th>
+                                    <th scope="col">Action</th>
+                                    <th scope="col">Entity</th>
+                                    <th scope="col">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var auditEvent in Model.RecentAuditEvents)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@auditEvent.TimestampUtc.ToString("u")</td>
+                                        <td>@(auditEvent.ActorUserId ?? "System")</td>
+                                        <td>@auditEvent.Action</td>
+                                        <td>@auditEvent.EntityName</td>
+                                        <td>
+                                            <a asp-controller="Audit" asp-action="Details" asp-route-id="@auditEvent.Id">View</a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </section>
+    }
 </div>
