@@ -1,5 +1,7 @@
 using System.Net;
+using GCTL.Core.Identity;
 using GCTL.Data.Identity;
+using GCTL.Service.Identity;
 using GCTL.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -11,8 +13,11 @@ namespace GCTL.Web.Controllers;
 
 [Route("[controller]/[action]")]
 public sealed class AccountController(
-    SignInManager<ApplicationUser> signInManager,
-    UserManager<ApplicationUser> userManager,
+    IAuthenticationService authenticationService,
+    IUserManagementService userManagementService,
+    SignInManager<GCTLUser> signInManager,
+    UserManager<GCTLUser> userManager,
+    RoleManager<GCTLRole> roleManager,
     IWebHostEnvironment environment,
     ILogger<AccountController> logger) : Controller
 {
@@ -38,22 +43,21 @@ public sealed class AccountController(
             return View(model);
         }
 
-        var result = await signInManager.PasswordSignInAsync(
+        var result = await authenticationService.SignInAsync(
             model.UserName,
             model.Password,
             model.RememberMe,
-            lockoutOnFailure: true);
+            HttpContext.RequestAborted);
 
-        if (result.Succeeded)
+        if (result.Status == IdentityLoginStatus.Succeeded)
         {
             return RedirectToLocal(model.ReturnUrl);
         }
 
+        logger.LogWarning("Authentication attempt rejected with status {AuthenticationStatus}.", result.Status);
         ModelState.AddModelError(
             string.Empty,
-            result.IsLockedOut
-                ? "This account is temporarily locked. Try again later."
-                : "The username or password is incorrect.");
+            "The username or password is incorrect, or the account is unavailable.");
         ClearLoginPassword(model);
         return View(model);
     }
@@ -99,12 +103,21 @@ public sealed class AccountController(
                 return View(model);
             }
 
-            var user = new ApplicationUser
+            var superAdminRole = await roleManager.FindByNameAsync(IdentitySystemRoles.SuperAdmin);
+            if (superAdminRole is null)
+            {
+                ModelState.AddModelError(string.Empty, "System roles are unavailable. Apply the reviewed schema migration.");
+                ClearInitialAccountPassword(model);
+                return View(model);
+            }
+
+            var user = new GCTLUser
             {
                 DisplayName = model.DisplayName,
                 UserName = model.UserName,
                 Email = model.Email,
-                EmailConfirmed = true
+                EmailConfirmed = true,
+                Status = UserAccountStatus.Active
             };
             var result = await userManager.CreateAsync(user, model.Password);
 
@@ -119,8 +132,36 @@ public sealed class AccountController(
                 return View(model);
             }
 
-            logger.LogInformation("Initial development account created for {UserName}.", user.UserName);
-            await signInManager.SignInAsync(user, isPersistent: false);
+            var roleAssignment = await userManager.AddToRoleAsync(user, superAdminRole.Name!);
+            if (!roleAssignment.Succeeded)
+            {
+                var rollback = await userManager.DeleteAsync(user);
+                if (!rollback.Succeeded)
+                {
+                    logger.LogCritical("Initial account role assignment and rollback both failed.");
+                }
+
+                ModelState.AddModelError(
+                    string.Empty,
+                    rollback.Succeeded
+                        ? "The initial account could not be provisioned. Please retry."
+                        : "Initial account provisioning needs administrator attention.");
+                ClearInitialAccountPassword(model);
+                return View(model);
+            }
+
+            logger.LogInformation("Initial development administrator account created.");
+            var signInOutcome = await authenticationService.SignInAsync(
+                user.UserName!,
+                model.Password,
+                rememberMe: false,
+                HttpContext.RequestAborted);
+            if (signInOutcome.Status != IdentityLoginStatus.Succeeded)
+            {
+                TempData["ErrorMessage"] = "The account was created. Sign in with the credentials you entered.";
+                return RedirectToAction(nameof(Login));
+            }
+
             return RedirectToAction("Index", "Home");
         }
         finally
@@ -132,9 +173,9 @@ public sealed class AccountController(
     [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Logout()
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        await signInManager.SignOutAsync();
+        await authenticationService.SignOutAsync(cancellationToken);
         return RedirectToAction(nameof(Login));
     }
 
@@ -149,6 +190,7 @@ public sealed class AccountController(
     {
         if (!ModelState.IsValid)
         {
+            ClearChangePassword(model);
             return View(model);
         }
 
@@ -158,18 +200,26 @@ public sealed class AccountController(
             return Challenge();
         }
 
-        var result = await userManager.ChangePasswordAsync(
-            user,
-            model.CurrentPassword,
-            model.NewPassword);
-
-        if (!result.Succeeded)
+        if (user.Status != UserAccountStatus.Active)
         {
-            foreach (var error in result.Errors)
-            {
-                ModelState.AddModelError(string.Empty, error.Description);
-            }
+            await authenticationService.SignOutAsync(HttpContext.RequestAborted);
+            return Forbid();
+        }
 
+        var result = await userManagementService.ChangePasswordAsync(
+            user.Id,
+            user.Id,
+            model.CurrentPassword,
+            model.NewPassword,
+            HttpContext.RequestAborted);
+
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                result.Error?.Message ??
+                    throw new InvalidOperationException("Failed password change result has no error."));
+            ClearChangePassword(model);
             return View(model);
         }
 
@@ -201,10 +251,21 @@ public sealed class AccountController(
         ModelState.Remove(nameof(model.ConfirmPassword));
     }
 
+    private void ClearChangePassword(ChangePasswordInputModel model)
+    {
+        model.CurrentPassword = string.Empty;
+        model.NewPassword = string.Empty;
+        model.ConfirmPassword = string.Empty;
+        ModelState.Remove(nameof(model.CurrentPassword));
+        ModelState.Remove(nameof(model.NewPassword));
+        ModelState.Remove(nameof(model.ConfirmPassword));
+    }
+
     private bool CanUseInitialSetup()
     {
         var remoteAddress = HttpContext.Connection.RemoteIpAddress;
         return environment.IsDevelopment() &&
-            (remoteAddress is null || IPAddress.IsLoopback(remoteAddress));
+            remoteAddress is not null &&
+            IPAddress.IsLoopback(remoteAddress);
     }
 }

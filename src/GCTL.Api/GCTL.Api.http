@@ -1,5 +1,161 @@
-@GCTL.Api_HostAddress = https://localhost:7001
+@baseUrl = https://localhost:7183
+@csrfToken = {{csrf.response.body.requestToken}}
+@permissionName = User.View
+# Configure userName, email, displayName, password, userId, roleId,
+# emailConfirmationToken, currentPassword, and newPassword in a private REST Client environment.
 
-GET {{GCTL.Api_HostAddress}}/health
+### Health check
+GET {{baseUrl}}/health
 
-###
+### Get a CSRF token before login or any state-changing request
+# @name csrf
+GET {{baseUrl}}/api/auth/csrf
+
+### Sign in; provide credentials through the REST Client environment
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "userName": "{{userName}}",
+  "password": "{{password}}",
+  "rememberMe": false
+}
+
+### Get current user profile
+GET {{baseUrl}}/api/auth/me
+
+### List permissions available to role administrators
+GET {{baseUrl}}/api/auth/permissions
+
+### Confirm email using a token delivered through the configured trusted channel
+POST {{baseUrl}}/api/auth/confirm-email
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "userId": "{{userId}}",
+  "token": "{{emailConfirmationToken}}"
+}
+
+### Change current user's password
+POST {{baseUrl}}/api/auth/change-password
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "currentPassword": "{{currentPassword}}",
+  "newPassword": "{{newPassword}}"
+}
+
+### Search users
+GET {{baseUrl}}/api/users?pageNumber=1&pageSize=20&sortOrder=asc
+
+### Get one user
+GET {{baseUrl}}/api/users/{{userId}}
+
+### Create a pending user
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "userName": "{{userName}}",
+  "email": "{{email}}",
+  "displayName": "{{displayName}}",
+  "password": "{{password}}"
+}
+
+### Update user profile
+PUT {{baseUrl}}/api/users/{{userId}}
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "displayName": "{{displayName}}",
+  "department": "Operations",
+  "jobTitle": "Coordinator"
+}
+
+### Activate a user after reviewing the account
+PUT {{baseUrl}}/api/users/{{userId}}/status
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "status": "Active"
+}
+
+### Delete a user
+DELETE {{baseUrl}}/api/users/{{userId}}
+X-CSRF-TOKEN: {{csrfToken}}
+
+### Assign a role to a user
+POST {{baseUrl}}/api/users/{{userId}}/roles
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "roleId": "{{roleId}}"
+}
+
+### Remove a role from a user
+DELETE {{baseUrl}}/api/users/{{userId}}/roles/{{roleId}}
+X-CSRF-TOKEN: {{csrfToken}}
+
+### Search roles
+GET {{baseUrl}}/api/roles?pageNumber=1&pageSize=20
+
+### Get one role and its explicit permissions
+GET {{baseUrl}}/api/roles/{{roleId}}
+
+### Create a role
+POST {{baseUrl}}/api/roles
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "name": "Operations Viewer"
+}
+
+### Update an unprotected role
+PUT {{baseUrl}}/api/roles/{{roleId}}
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "name": "Operations Viewer"
+}
+
+### Activate or deactivate a role
+PUT {{baseUrl}}/api/roles/{{roleId}}/active
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "isActive": true
+}
+
+### Delete an unused role
+DELETE {{baseUrl}}/api/roles/{{roleId}}
+X-CSRF-TOKEN: {{csrfToken}}
+
+### Grant a registered permission to a role
+POST {{baseUrl}}/api/roles/{{roleId}}/permissions
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrfToken}}
+
+{
+  "permissionName": "{{permissionName}}"
+}
+
+### Revoke a permission from a role
+DELETE {{baseUrl}}/api/roles/{{roleId}}/permissions/{{permissionName}}
+X-CSRF-TOKEN: {{csrfToken}}
+
+### Search audit events by UTC range
+GET {{baseUrl}}/api/audit?pageNumber=1&pageSize=20&fromUtc=2026-01-01T00:00:00Z&toUtc=2026-12-31T23:59:59Z
+
+### Sign out
+POST {{baseUrl}}/api/auth/logout
+X-CSRF-TOKEN: {{csrfToken}}

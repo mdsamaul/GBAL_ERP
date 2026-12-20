@@ -22,7 +22,198 @@ namespace GCTL.Data.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("GCTL.Data.Identity.ApplicationUser", b =>
+            modelBuilder.Entity("GCTL.Data.Identity.AuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ActorUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ChangeMetadata")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CorrelationId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("TimestampUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TimestampUtc");
+
+                    b.HasIndex("ActorUserId", "TimestampUtc");
+
+                    b.HasIndex("Module", "Action", "TimestampUtc");
+
+                    b.ToTable("GCTL_AuditEvents", (string)null);
+                });
+
+            modelBuilder.Entity("GCTL.Data.Identity.GCTLRole", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsProtected")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsSystemRole")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("RoleNameIndex")
+                        .HasFilter("[NormalizedName] IS NOT NULL");
+
+                    b.ToTable("AspNetRoles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            ConcurrencyStamp = "gctl-system-role-74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsProtected = true,
+                            IsSystemRole = true,
+                            Name = "Super Admin",
+                            NormalizedName = "SUPER ADMIN"
+                        },
+                        new
+                        {
+                            Id = "74f860ea-7d79-4c36-b7f2-4acdaf08d002",
+                            ConcurrencyStamp = "gctl-system-role-74f860ea-7d79-4c36-b7f2-4acdaf08d002",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsProtected = true,
+                            IsSystemRole = true,
+                            Name = "Administrator",
+                            NormalizedName = "ADMINISTRATOR"
+                        },
+                        new
+                        {
+                            Id = "74f860ea-7d79-4c36-b7f2-4acdaf08d003",
+                            ConcurrencyStamp = "gctl-system-role-74f860ea-7d79-4c36-b7f2-4acdaf08d003",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsProtected = false,
+                            IsSystemRole = true,
+                            Name = "Management",
+                            NormalizedName = "MANAGEMENT"
+                        },
+                        new
+                        {
+                            Id = "74f860ea-7d79-4c36-b7f2-4acdaf08d004",
+                            ConcurrencyStamp = "gctl-system-role-74f860ea-7d79-4c36-b7f2-4acdaf08d004",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsProtected = false,
+                            IsSystemRole = true,
+                            Name = "Department Manager",
+                            NormalizedName = "DEPARTMENT MANAGER"
+                        },
+                        new
+                        {
+                            Id = "74f860ea-7d79-4c36-b7f2-4acdaf08d005",
+                            ConcurrencyStamp = "gctl-system-role-74f860ea-7d79-4c36-b7f2-4acdaf08d005",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsProtected = false,
+                            IsSystemRole = true,
+                            Name = "Supervisor",
+                            NormalizedName = "SUPERVISOR"
+                        },
+                        new
+                        {
+                            Id = "74f860ea-7d79-4c36-b7f2-4acdaf08d006",
+                            ConcurrencyStamp = "gctl-system-role-74f860ea-7d79-4c36-b7f2-4acdaf08d006",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsProtected = false,
+                            IsSystemRole = true,
+                            Name = "Employee",
+                            NormalizedName = "EMPLOYEE"
+                        },
+                        new
+                        {
+                            Id = "74f860ea-7d79-4c36-b7f2-4acdaf08d007",
+                            ConcurrencyStamp = "gctl-system-role-74f860ea-7d79-4c36-b7f2-4acdaf08d007",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            IsProtected = false,
+                            IsSystemRole = true,
+                            Name = "Auditor",
+                            NormalizedName = "AUDITOR"
+                        });
+                });
+
+            modelBuilder.Entity("GCTL.Data.Identity.GCTLUser", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -34,6 +225,17 @@ namespace GCTL.Data.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("DisplayName")
                         .HasColumnType("nvarchar(max)");
 
@@ -43,6 +245,10 @@ namespace GCTL.Data.Persistence.Migrations
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
@@ -70,8 +276,22 @@ namespace GCTL.Data.Persistence.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("PendingActivation");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
@@ -90,31 +310,345 @@ namespace GCTL.Data.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
+            modelBuilder.Entity("GCTL.Data.Identity.PermissionEntity", b =>
                 {
-                    b.Property<string>("Id")
+                    b.Property<string>("Name")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsSystem")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Name");
+
+                    b.HasIndex("Module", "Action")
+                        .IsUnique();
+
+                    b.ToTable("GCTL_Permissions", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Name = "User.View",
+                            Action = "View",
+                            Description = "View user accounts.",
+                            IsSystem = true,
+                            Module = "User"
+                        },
+                        new
+                        {
+                            Name = "User.Create",
+                            Action = "Create",
+                            Description = "Create user accounts.",
+                            IsSystem = true,
+                            Module = "User"
+                        },
+                        new
+                        {
+                            Name = "User.Update",
+                            Action = "Update",
+                            Description = "Update user profiles and status.",
+                            IsSystem = true,
+                            Module = "User"
+                        },
+                        new
+                        {
+                            Name = "User.Delete",
+                            Action = "Delete",
+                            Description = "Delete user accounts.",
+                            IsSystem = true,
+                            Module = "User"
+                        },
+                        new
+                        {
+                            Name = "User.AssignRole",
+                            Action = "AssignRole",
+                            Description = "Assign and remove user roles.",
+                            IsSystem = true,
+                            Module = "User"
+                        },
+                        new
+                        {
+                            Name = "Role.View",
+                            Action = "View",
+                            Description = "View roles and permissions.",
+                            IsSystem = true,
+                            Module = "Role"
+                        },
+                        new
+                        {
+                            Name = "Role.Create",
+                            Action = "Create",
+                            Description = "Create roles.",
+                            IsSystem = true,
+                            Module = "Role"
+                        },
+                        new
+                        {
+                            Name = "Role.Update",
+                            Action = "Update",
+                            Description = "Update role metadata.",
+                            IsSystem = true,
+                            Module = "Role"
+                        },
+                        new
+                        {
+                            Name = "Role.Delete",
+                            Action = "Delete",
+                            Description = "Delete unprotected roles.",
+                            IsSystem = true,
+                            Module = "Role"
+                        },
+                        new
+                        {
+                            Name = "Role.AssignPermission",
+                            Action = "AssignPermission",
+                            Description = "Assign and remove role permissions.",
+                            IsSystem = true,
+                            Module = "Role"
+                        },
+                        new
+                        {
+                            Name = "Product.View",
+                            Action = "View",
+                            Description = "View product records.",
+                            IsSystem = true,
+                            Module = "Product"
+                        },
+                        new
+                        {
+                            Name = "Product.Create",
+                            Action = "Create",
+                            Description = "Create product records.",
+                            IsSystem = true,
+                            Module = "Product"
+                        },
+                        new
+                        {
+                            Name = "Product.Update",
+                            Action = "Update",
+                            Description = "Update product records.",
+                            IsSystem = true,
+                            Module = "Product"
+                        },
+                        new
+                        {
+                            Name = "Product.Delete",
+                            Action = "Delete",
+                            Description = "Delete product records.",
+                            IsSystem = true,
+                            Module = "Product"
+                        },
+                        new
+                        {
+                            Name = "Product.Approve",
+                            Action = "Approve",
+                            Description = "Approve product records.",
+                            IsSystem = true,
+                            Module = "Product"
+                        },
+                        new
+                        {
+                            Name = "Inventory.View",
+                            Action = "View",
+                            Description = "View inventory records.",
+                            IsSystem = true,
+                            Module = "Inventory"
+                        },
+                        new
+                        {
+                            Name = "Inventory.Adjust",
+                            Action = "Adjust",
+                            Description = "Adjust inventory balances.",
+                            IsSystem = true,
+                            Module = "Inventory"
+                        },
+                        new
+                        {
+                            Name = "Purchase.View",
+                            Action = "View",
+                            Description = "View purchase records.",
+                            IsSystem = true,
+                            Module = "Purchase"
+                        },
+                        new
+                        {
+                            Name = "Purchase.Create",
+                            Action = "Create",
+                            Description = "Create purchase records.",
+                            IsSystem = true,
+                            Module = "Purchase"
+                        },
+                        new
+                        {
+                            Name = "Purchase.Approve",
+                            Action = "Approve",
+                            Description = "Approve purchase records.",
+                            IsSystem = true,
+                            Module = "Purchase"
+                        },
+                        new
+                        {
+                            Name = "Audit.View",
+                            Action = "View",
+                            Description = "Search audit events.",
+                            IsSystem = true,
+                            Module = "Audit"
+                        },
+                        new
+                        {
+                            Name = "Audit.Export",
+                            Action = "Export",
+                            Description = "Export audit events.",
+                            IsSystem = true,
+                            Module = "Audit"
+                        });
+                });
+
+            modelBuilder.Entity("GCTL.Data.Identity.RolePermission", b =>
+                {
+                    b.Property<string>("RoleId")
+                        .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("PermissionName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                    b.Property<string>("Name")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                    b.HasKey("RoleId", "PermissionName");
 
-                    b.Property<string>("NormalizedName")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                    b.HasIndex("PermissionName");
 
-                    b.HasKey("Id");
+                    b.ToTable("GCTL_RolePermissions", (string)null);
 
-                    b.HasIndex("NormalizedName")
-                        .IsUnique()
-                        .HasDatabaseName("RoleNameIndex")
-                        .HasFilter("[NormalizedName] IS NOT NULL");
-
-                    b.ToTable("AspNetRoles", (string)null);
+                    b.HasData(
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "User.View"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "User.Create"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "User.Update"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "User.Delete"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "User.AssignRole"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Role.View"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Role.Create"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Role.Update"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Role.Delete"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Role.AssignPermission"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Product.View"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Product.Create"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Product.Update"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Product.Delete"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Product.Approve"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Inventory.View"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Inventory.Adjust"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Purchase.View"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Purchase.Create"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Purchase.Approve"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Audit.View"
+                        },
+                        new
+                        {
+                            RoleId = "74f860ea-7d79-4c36-b7f2-4acdaf08d001",
+                            PermissionName = "Audit.Export"
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -223,9 +757,24 @@ namespace GCTL.Data.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("GCTL.Data.Identity.RolePermission", b =>
+                {
+                    b.HasOne("GCTL.Data.Identity.PermissionEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionName")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GCTL.Data.Identity.GCTLRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                    b.HasOne("GCTL.Data.Identity.GCTLRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -234,7 +783,7 @@ namespace GCTL.Data.Persistence.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("GCTL.Data.Identity.ApplicationUser", null)
+                    b.HasOne("GCTL.Data.Identity.GCTLUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -243,7 +792,7 @@ namespace GCTL.Data.Persistence.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("GCTL.Data.Identity.ApplicationUser", null)
+                    b.HasOne("GCTL.Data.Identity.GCTLUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -252,13 +801,13 @@ namespace GCTL.Data.Persistence.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                    b.HasOne("GCTL.Data.Identity.GCTLRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("GCTL.Data.Identity.ApplicationUser", null)
+                    b.HasOne("GCTL.Data.Identity.GCTLUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -267,7 +816,7 @@ namespace GCTL.Data.Persistence.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("GCTL.Data.Identity.ApplicationUser", null)
+                    b.HasOne("GCTL.Data.Identity.GCTLUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
