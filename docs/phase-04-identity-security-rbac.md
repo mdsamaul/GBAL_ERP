@@ -6,7 +6,7 @@ The existing modular monolith remains in place. Identity contracts are in
 `GCTL.Core`; use cases, permission policies, and audit queries are in
 `GCTL.Service`; ASP.NET Core Identity, EF Core persistence, and audit capture
 are in `GCTL.Data`; HTTP endpoints and cookie composition are in `GCTL.Api`;
-MVC login and the permission-aware view foundation are in `GCTL.Web`.
+MVC identity and administration pages are in `GCTL.Web`.
 
 ```text
 GCTL.Api ───────> GCTL.Service ───────> GCTL.Core
@@ -98,6 +98,41 @@ MVC views can use `<gctl-authorize permission="User.View">...</gctl-authorize>`
 to hide controls from users without the requested permission. This is only a
 presentation aid: server-side authorization remains mandatory.
 
+The Web application uses the existing `IUserManagementService`,
+`IRoleManagementService`, `IPermissionCatalog`, and `IPermissionResolver` for
+its user, role, and permission screens. The Roles permission matrix contains
+only registered permission definitions; granting or removing a permission
+uses the service-layer protected-role and self-privilege checks. User creation
+starts in pending activation and assigns no role automatically. User role
+assignment and account lifecycle operations use the existing management
+services and retain their administrator-protection checks.
+
+The shared sidebar resolves the signed-in user's current permissions on each
+request. It shows Users for `User.View`, Roles for `Role.View`, and Audit for
+`Audit.View`. These links are only a navigation aid; each MVC action enforces
+the matching server-side permission independently.
+
+Web administration routes:
+
+| Page | Route | Permission |
+|---|---|---|
+| Users | `/Users` | `User.View` |
+| Create user | `/Users/Create` | `User.Create` |
+| User details and role assignments | `/Users/Details/{id}` | `User.View` |
+| Edit user | `/Users/Edit/{id}` | `User.Update` |
+| Delete user | `/Users/Delete/{id}` | `User.Delete` |
+| Roles | `/Roles` | `Role.View` |
+| Role details | `/Roles/Details/{id}` | `Role.View` |
+| Create role | `/Roles/Create` | `Role.Create` |
+| Edit role / active state | `/Roles/Edit/{id}` and role POST actions | `Role.Update` |
+| Role permission matrix | `/Roles/Permissions/{id}` | `Role.View` |
+| Grant/remove role permission | role permission POST actions | `Role.AssignPermission` |
+| Audit search/details | `/Audit` and `/Audit/Details/{id}` | `Audit.View` |
+
+The dashboard displays user, role, and audit summaries only when the current
+user has the corresponding view permission. User statistics are grouped and
+counted in the data layer; the dashboard does not use sample business data.
+
 ## Audit architecture
 
 `ApplicationDbContext.SaveChanges` and `SaveChangesAsync` capture create,
@@ -112,6 +147,11 @@ names; it does not store values. Password hashes, tokens, security stamps,
 email addresses, usernames, and other personal data are not included. Audit
 events are append-only through the EF persistence path and are not linked to
 cascading user deletion.
+
+Audit records are available through the permission-protected API search
+endpoint `GET /api/audit` and read-only event endpoint `GET /api/audit/{id}`.
+The Web audit page supports server-side filtering, pagination, and event
+details; it does not expose mutation actions.
 
 ## Database model and migration
 

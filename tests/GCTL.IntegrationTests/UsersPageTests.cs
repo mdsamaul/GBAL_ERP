@@ -41,6 +41,44 @@ public sealed class UsersPageTests : IClassFixture<UsersPageApplicationFactory>
         Assert.Contains("Operations", content);
         Assert.Contains("Supervisor", content);
         Assert.Contains("href=\"/Users\"", content);
+        Assert.DoesNotContain("href=\"/Roles\"", content);
+    }
+
+    [Fact]
+    public async Task UserDetailsPage_RendersAssignedRolesAndSafeRoleAssignmentForm()
+    {
+        var response = await client.GetAsync("/Users/Details/sample-user-id");
+        var content = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Role assignments", content);
+        Assert.Contains("Employee", content);
+        Assert.Contains("Auditor", content);
+        Assert.Contains("name=\"__RequestVerificationToken\"", content);
+    }
+
+    [Fact]
+    public async Task UserCreatePage_RendersIdentityBackedAccountForm()
+    {
+        var response = await client.GetAsync("/Users/Create");
+        var content = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("name=\"UserName\"", content);
+        Assert.Contains("name=\"Password\"", content);
+        Assert.Contains("receive no role automatically", content);
+    }
+
+    [Fact]
+    public async Task Dashboard_ShowsOnlyDatabaseMetricsAllowedByUserPermissions()
+    {
+        var response = await client.GetAsync("/Home/Index");
+        var content = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Total users", content);
+        Assert.DoesNotContain("Total roles", content);
+        Assert.DoesNotContain("Recent audit activity", content);
     }
 
     [Fact]
@@ -92,6 +130,8 @@ public sealed class UsersPageApplicationFactory : WebApplicationFactory<WebAssem
             services.AddSingleton<IPermissionResolver, UsersPagePermissionResolver>();
             services.RemoveAll<IUserManagementService>();
             services.AddSingleton<IUserManagementService, UsersPageUserManagementService>();
+            services.RemoveAll<IRoleManagementService>();
+            services.AddSingleton<IRoleManagementService, UsersPageRoleManagementService>();
         });
     }
 }
@@ -119,46 +159,59 @@ public sealed class UsersPageAuthHandler(
 
 internal sealed class UsersPagePermissionResolver : IPermissionResolver
 {
+    private static readonly IReadOnlyCollection<string> permissions = Array.AsReadOnly(
+    [
+        "User.View",
+        "User.Create",
+        "User.Update",
+        "User.Delete",
+        "User.AssignRole"
+    ]);
+
     public Task<IReadOnlyCollection<string>> GetPermissionsAsync(
         string userId,
         CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyCollection<string>>(
-            userId == "integration-test-user" ? ["User.View"] : []);
+        Task.FromResult(
+            userId == "integration-test-user" ? permissions : Array.Empty<string>());
 
     public Task<bool> HasPermissionAsync(
         string userId,
         string permissionName,
         CancellationToken cancellationToken) =>
-        Task.FromResult(userId == "integration-test-user" && permissionName == "User.View");
+        Task.FromResult(
+            userId == "integration-test-user" &&
+            permissions.Contains(permissionName, StringComparer.Ordinal));
 }
 
 internal sealed class UsersPageUserManagementService : IUserManagementService
 {
+    private static readonly IdentityUserProfile profile = new(
+        "sample-user-id",
+        "sample.user",
+        "sample@example.test",
+        "Sample User",
+        "Operations",
+        "Supervisor",
+        UserAccountStatus.Active,
+        true,
+        new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+        null,
+        ["Employee"]);
+
+    public Task<IdentityUserStatistics> GetUserStatisticsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(new IdentityUserStatistics(8, 5, 2, 1));
+
     public Task<PaginationResponse<IdentityUserProfile>> GetUsersAsync(
         PaginationRequest request,
         CancellationToken cancellationToken)
     {
-        IdentityUserProfile[] users =
-        [
-            new(
-                "sample-user-id",
-                "sample.user",
-                "sample@example.test",
-                "Sample User",
-                "Operations",
-                "Supervisor",
-                UserAccountStatus.Active,
-                true,
-                new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
-                null,
-                ["Employee"])
-        ];
+        IdentityUserProfile[] users = [profile];
         var items = request.PageNumber == 1 ? users : [];
         return Task.FromResult(PaginationResponse<IdentityUserProfile>.Create(request, items, users.Length));
     }
 
     public Task<IdentityUserProfile?> GetUserAsync(string userId, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Task.FromResult<IdentityUserProfile?>(userId == profile.Id ? profile : null);
 
     public Task<Result<IdentityUserProfile>> CreateUserAsync(
         NewIdentityUser user,
@@ -203,6 +256,57 @@ internal sealed class UsersPageUserManagementService : IUserManagementService
         string actorUserId,
         string userId,
         string roleId,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+}
+
+internal sealed class UsersPageRoleManagementService : IRoleManagementService
+{
+    private static readonly IdentityRoleProfile[] roles =
+    [
+        new("employee-role-id", "Employee", true, true, false, ["User.View"]),
+        new("auditor-role-id", "Auditor", true, true, false, ["Audit.View"])
+    ];
+
+    public Task<PaginationResponse<IdentityRoleProfile>> GetRolesAsync(
+        PaginationRequest request,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(PaginationResponse<IdentityRoleProfile>.Create(request, roles, roles.Length));
+
+    public Task<IdentityRoleProfile?> GetRoleAsync(
+        string roleId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(roles.FirstOrDefault(role => role.Id == roleId));
+
+    public Task<Result<IdentityRoleProfile>> CreateRoleAsync(string name, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Result<IdentityRoleProfile>> UpdateRoleAsync(
+        string roleId,
+        string name,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Result> SetRoleActiveAsync(
+        string roleId,
+        bool isActive,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Result> DeleteRoleAsync(string roleId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Result> AssignPermissionAsync(
+        string actorUserId,
+        string roleId,
+        string permissionName,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Result> RemovePermissionAsync(
+        string actorUserId,
+        string roleId,
+        string permissionName,
         CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 }

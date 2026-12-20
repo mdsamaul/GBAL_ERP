@@ -1,0 +1,102 @@
+@model GCTL.Web.Models.RolePermissionsViewModel
+@{
+    ViewData["Title"] = "Role permissions";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Permissions: @Model.Role.Name</h1>
+            <p class="text-secondary mb-0">Only explicitly assigned permissions are granted to this role.</p>
+        </div>
+        <a class="btn btn-outline-secondary" asp-controller="Roles" asp-action="Details"
+           asp-route-id="@Model.Role.Id">Back to role</a>
+    </div>
+
+    @if (Model.Role.IsProtected)
+    {
+        <div class="alert alert-warning" role="status">
+            This is a protected system role. Only an authorized Super Admin can change its permissions.
+        </div>
+    }
+    @if (!Model.CanEditPermissions)
+    {
+        <div class="alert alert-info" role="status">
+            You can review this permission matrix, but your account cannot change it.
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info" role="status">
+            Changes are checked by the server. You cannot change permissions for a role assigned to your own account.
+        </div>
+    }
+
+    <section class="card shadow-sm">
+        <div class="card-body">
+            @if (Model.Permissions.Count == 0)
+            {
+                <p class="text-secondary mb-0">No permission definitions are registered.</p>
+            }
+            else
+            {
+                @foreach (var module in Model.Permissions.GroupBy(item => item.Permission.Module))
+                {
+                    <h2 class="h5 mt-3">@module.Key</h2>
+                    <div class="table-responsive mb-4">
+                        <table class="table table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Permission</th>
+                                    <th scope="col">Description</th>
+                                    <th scope="col">Access</th>
+                                    @if (Model.CanEditPermissions)
+                                    {
+                                        <th scope="col" class="text-end">Action</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in module)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@item.Permission.Name</td>
+                                        <td>@item.Permission.Description</td>
+                                        <td>
+                                            <span class="badge @(item.IsAssigned ? "text-bg-success" : "text-bg-secondary")">
+                                                @(item.IsAssigned ? "Granted" : "Not granted")
+                                            </span>
+                                        </td>
+                                        @if (Model.CanEditPermissions)
+                                        {
+                                            <td class="text-end">
+                                                @if (item.IsAssigned)
+                                                {
+                                                    <form asp-controller="Roles" asp-action="RemovePermission"
+                                                          asp-route-id="@Model.Role.Id"
+                                                          asp-route-permissionName="@item.Permission.Name"
+                                                          method="post" class="d-inline">
+                                                        <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <form asp-controller="Roles" asp-action="AssignPermission"
+                                                          asp-route-id="@Model.Role.Id"
+                                                          asp-route-permissionName="@item.Permission.Name"
+                                                          method="post" class="d-inline">
+                                                        <button class="btn btn-sm btn-outline-primary" type="submit">Grant</button>
+                                                    </form>
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+    </section>
+</div>

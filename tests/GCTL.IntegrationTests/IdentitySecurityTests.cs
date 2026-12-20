@@ -4,6 +4,7 @@ using GCTL.Core.Identity;
 using GCTL.Data.Identity;
 using GCTL.Data.Persistence;
 using GCTL.Service;
+using GCTL.Service.Auditing;
 using GCTL.Service.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -46,8 +47,15 @@ public sealed class IdentitySecurityTests
         Assert.NotEqual("StrongPassword!42", user.PasswordHash);
         Assert.True(await scope.ServiceProvider.GetRequiredService<UserManager<GCTLUser>>()
             .CheckPasswordAsync(user, "StrongPassword!42"));
+        var statistics = await users.GetUserStatisticsAsync(CancellationToken.None);
+        Assert.Equal(new IdentityUserStatistics(1, 0, 0, 1), statistics);
 
         var audit = await dbContext.AuditEvents.SingleAsync();
+        var auditDetails = await scope.ServiceProvider
+            .GetRequiredService<IAuditQueryService>()
+            .GetByIdAsync(audit.Id, CancellationToken.None);
+        Assert.NotNull(auditDetails);
+        Assert.Equal(audit.Id, auditDetails.Id);
         Assert.DoesNotContain("StrongPassword!42", audit.ChangeMetadata, StringComparison.Ordinal);
         Assert.DoesNotContain("PasswordHash", audit.ChangeMetadata, StringComparison.Ordinal);
         Assert.DoesNotContain("SecurityStamp", audit.ChangeMetadata, StringComparison.Ordinal);

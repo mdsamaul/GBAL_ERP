@@ -8,6 +8,9 @@ namespace GCTL.Service.Identity;
 internal sealed class UserManagementService(IIdentityManagementStore store)
     : IUserManagementService
 {
+    public Task<IdentityUserStatistics> GetUserStatisticsAsync(CancellationToken cancellationToken) =>
+        store.GetUserStatisticsAsync(cancellationToken);
+
     public Task<PaginationResponse<IdentityUserProfile>> GetUsersAsync(
         PaginationRequest request,
         CancellationToken cancellationToken) =>

@@ -15,6 +15,21 @@ internal sealed class IdentityManagementStore(
     RoleManager<GCTLRole> roleManager)
     : IIdentityManagementStore
 {
+    public async Task<IdentityUserStatistics> GetUserStatisticsAsync(
+        CancellationToken cancellationToken)
+    {
+        var counts = await dbContext.Users
+            .AsNoTracking()
+            .GroupBy(user => user.Status)
+            .Select(group => new { Status = group.Key, Count = group.LongCount() })
+            .ToDictionaryAsync(item => item.Status, item => item.Count, cancellationToken);
+
+        var active = counts.GetValueOrDefault(UserAccountStatus.Active);
+        var inactive = counts.GetValueOrDefault(UserAccountStatus.Inactive);
+        var pending = counts.GetValueOrDefault(UserAccountStatus.PendingActivation);
+        return new IdentityUserStatistics(counts.Values.Sum(), active, inactive, pending);
+    }
+
     public async Task<PaginationResponse<IdentityUserProfile>> GetUsersAsync(
         PaginationRequest request,
         CancellationToken cancellationToken)

@@ -27,4 +27,15 @@ public sealed class ApiAuthorizationTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
+
+    [Fact]
+    public async Task ProtectedAuditEventEndpoint_ReturnsUnauthorizedWithoutAuthentication()
+    {
+        using var factory = new WebApplicationFactory<ApiAssemblyMarker>();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"/api/audit/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
 }
