@@ -12,6 +12,7 @@ namespace GCTL.Web.Controllers;
 
 public sealed class UsersController(
     IUserManagementService userManagementService,
+    IAccountEmailService accountEmailService,
     IRoleManagementService roleManagementService,
     IAuthorizationService authorizationService) : Controller
 {
@@ -119,7 +120,20 @@ public sealed class UsersController(
 
         var createdUser = result.Value ??
             throw new InvalidOperationException("Successful user creation returned no profile.");
-        TempData["SuccessMessage"] = "User created in pending activation. No role was assigned.";
+        var confirmation = await accountEmailService.SendConfirmationEmailAsync(
+            createdUser.Id,
+            cancellationToken);
+        if (confirmation.IsSuccess)
+        {
+            TempData["SuccessMessage"] =
+                "User created and confirmation email sent. The account remains pending activation, and no role was assigned.";
+        }
+        else
+        {
+            TempData["ErrorMessage"] =
+                "User created, but the confirmation email could not be sent. Check email configuration and retry from user details.";
+        }
+
         return RedirectToAction(nameof(Details), new { id = createdUser.Id });
     }
 
@@ -218,6 +232,27 @@ public sealed class UsersController(
 
         TempData["SuccessMessage"] = $"User status changed to {status}.";
         return RedirectToAction(nameof(Details), new { id = userId });
+    }
+
+    [Authorize(Policy = "Permission:User.Update")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendConfirmationEmail(
+        string id,
+        CancellationToken cancellationToken)
+    {
+        var result = await accountEmailService.SendConfirmationEmailAsync(id, cancellationToken);
+        if (result.IsFailure)
+        {
+            return HandleOperationError(
+                result.Error ??
+                    throw new InvalidOperationException("Failed confirmation delivery returned no error."),
+                nameof(Details),
+                new { id });
+        }
+
+        TempData["SuccessMessage"] = "Confirmation email sent.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     [Authorize(Policy = "Permission:User.Delete")]

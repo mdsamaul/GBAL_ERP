@@ -14,6 +14,10 @@ public interface IUserManagementService
 
     Task<IdentityUserProfile?> GetUserAsync(string userId, CancellationToken cancellationToken);
 
+    Task<IdentityUserProfile?> GetUserByEmailAsync(
+        string email,
+        CancellationToken cancellationToken);
+
     Task<Result<IdentityUserProfile>> CreateUserAsync(
         NewIdentityUser user,
         CancellationToken cancellationToken);

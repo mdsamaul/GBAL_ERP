@@ -1,0 +1,27 @@
+@model string
+@{
+    Layout = null;
+    ViewData["Title"] = "Check your email";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - GCTL ERP</title>
+    <link rel="stylesheet" href="~/css/auth-login.css" asp-append-version="true" />
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-panel" aria-label="Email request status">
+            <div class="panel-top"><span class="panel-brand">GCTL ERP</span></div>
+            <div class="panel-heading">
+                <p class="eyebrow">REQUEST RECEIVED</p>
+                <h1>Check your email</h1>
+                <p class="panel-subtitle">@Model</p>
+            </div>
+            <a class="login-submit" asp-action="Login">Return to sign in</a>
+        </section>
+    </main>
+</body>
+</html>

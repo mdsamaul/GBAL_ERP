@@ -213,6 +213,12 @@ internal sealed class UsersPageUserManagementService : IUserManagementService
     public Task<IdentityUserProfile?> GetUserAsync(string userId, CancellationToken cancellationToken) =>
         Task.FromResult<IdentityUserProfile?>(userId == profile.Id ? profile : null);
 
+    public Task<IdentityUserProfile?> GetUserByEmailAsync(
+        string email,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IdentityUserProfile?>(
+            string.Equals(email, profile.Email, StringComparison.OrdinalIgnoreCase) ? profile : null);
+
     public Task<Result<IdentityUserProfile>> CreateUserAsync(
         NewIdentityUser user,
         CancellationToken cancellationToken) =>

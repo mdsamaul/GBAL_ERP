@@ -7,6 +7,7 @@ using GCTL.Service.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GCTL.Api.Controllers;
 
@@ -16,6 +17,7 @@ namespace GCTL.Api.Controllers;
 public sealed class AuthenticationController(
     IAntiforgery antiforgery,
     IAuthenticationService authenticationService,
+    IAccountEmailService accountEmailService,
     IEmailConfirmationService emailConfirmationService,
     IUserManagementService userManagementService,
     IPermissionCatalog permissionCatalog) : ApiControllerBase
@@ -63,6 +65,7 @@ public sealed class AuthenticationController(
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("account-email")]
     [HttpPost("confirm-email")]
     [EndpointName("ConfirmGctlEmail")]
     [EndpointSummary("Confirm an email address using an Identity token delivered out of band.")]
@@ -81,6 +84,61 @@ public sealed class AuthenticationController(
             ? NoContent()
             : FromError(result.Error ??
                 throw new InvalidOperationException("Failed email confirmation result has no error."));
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("account-email")]
+    [HttpPost("confirmation-email")]
+    [EndpointName("RequestGctlEmailConfirmation")]
+    [EndpointSummary("Send a confirmation email when the account requires one.")]
+    [EndpointDescription("Always returns the same accepted response so callers cannot discover whether an email belongs to an account.")]
+    [ProducesResponseType<AccountEmailRequestAcceptedResponse>(StatusCodes.Status202Accepted)]
+    public async Task<ActionResult<AccountEmailRequestAcceptedResponse>> RequestEmailConfirmation(
+        AccountEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        await accountEmailService.RequestEmailConfirmationAsync(request.Email, cancellationToken);
+        return Accepted(new AccountEmailRequestAcceptedResponse(
+            "If the account needs confirmation, instructions will be sent."));
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("account-email")]
+    [HttpPost("password-reset/request")]
+    [EndpointName("RequestGctlPasswordReset")]
+    [EndpointSummary("Request a password-reset email.")]
+    [EndpointDescription("Always returns the same accepted response so callers cannot discover whether an email belongs to an account.")]
+    [ProducesResponseType<AccountEmailRequestAcceptedResponse>(StatusCodes.Status202Accepted)]
+    public async Task<ActionResult<AccountEmailRequestAcceptedResponse>> RequestPasswordReset(
+        AccountEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        await accountEmailService.RequestPasswordResetAsync(request.Email, cancellationToken);
+        return Accepted(new AccountEmailRequestAcceptedResponse(
+            "If the account is eligible, reset instructions will be sent."));
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("account-email")]
+    [HttpPost("password-reset/confirm")]
+    [EndpointName("ConfirmGctlPasswordReset")]
+    [EndpointSummary("Reset a password using its Identity token.")]
+    [EndpointDescription("Tokens expire after two hours and are accepted only for active, email-confirmed accounts.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(
+        ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await accountEmailService.ResetPasswordAsync(
+            request.UserId,
+            request.Token,
+            request.NewPassword,
+            cancellationToken);
+        return result.IsSuccess
+            ? NoContent()
+            : FromError(result.Error ??
+                throw new InvalidOperationException("Failed password reset result has no error."));
     }
 
     [Authorize]
