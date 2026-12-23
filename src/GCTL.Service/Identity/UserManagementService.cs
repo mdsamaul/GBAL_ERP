@@ -21,6 +21,11 @@ internal sealed class UserManagementService(IIdentityManagementStore store)
         CancellationToken cancellationToken) =>
         store.GetUserAsync(userId, cancellationToken);
 
+    public Task<IdentityUserProfile?> GetUserByEmailAsync(
+        string email,
+        CancellationToken cancellationToken) =>
+        store.GetUserByEmailAsync(email, cancellationToken);
+
     public Task<Result<IdentityUserProfile>> CreateUserAsync(
         NewIdentityUser user,
         CancellationToken cancellationToken)

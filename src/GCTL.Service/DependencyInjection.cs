@@ -15,7 +15,9 @@ public static class DependencyInjection
         services.AddSingleton<IPermissionDefinitionProvider, BuiltInPermissionDefinitionProvider>();
         services.AddSingleton<IPermissionCatalog, PermissionCatalog>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<IAccountEmailService, AccountEmailService>();
         services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IRoleManagementService, RoleManagementService>();
         services.AddScoped<IPermissionResolver, PermissionResolutionService>();

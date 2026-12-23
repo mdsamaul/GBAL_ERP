@@ -49,6 +49,13 @@
                 {
                     <a class="btn btn-outline-primary" asp-controller="Users" asp-action="Edit"
                        asp-route-id="@Model.User.Id">Edit profile</a>
+                    @if (!Model.User.EmailConfirmed)
+                    {
+                        <form asp-controller="Users" asp-action="SendConfirmationEmail" method="post" class="d-inline">
+                            <input type="hidden" name="id" value="@Model.User.Id" />
+                            <button class="btn btn-outline-info" type="submit">Resend confirmation email</button>
+                        </form>
+                    }
                 }
                 @if (Model.CanDelete && !Model.IsCurrentUser)
                 {

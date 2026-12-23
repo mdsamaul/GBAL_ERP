@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GCTL.Web.Controllers;
 
@@ -15,6 +16,7 @@ namespace GCTL.Web.Controllers;
 public sealed class AccountController(
     IAuthenticationService authenticationService,
     IUserManagementService userManagementService,
+    IAccountEmailService accountEmailService,
     SignInManager<GCTLUser> signInManager,
     UserManager<GCTLUser> userManager,
     RoleManager<GCTLRole> roleManager,
@@ -230,6 +232,148 @@ public sealed class AccountController(
 
     [AllowAnonymous]
     [HttpGet]
+    public IActionResult ForgotPassword() => View(new AccountEmailInputModel());
+
+    [AllowAnonymous]
+    [EnableRateLimiting("account-email")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(
+        AccountEmailInputModel model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        await accountEmailService.RequestPasswordResetAsync(model.Email, cancellationToken);
+        return RedirectToAction(nameof(PasswordResetRequested));
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult PasswordResetRequested() =>
+        View("EmailRequestComplete", "If an eligible account matches that email address, reset instructions will be sent.");
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ResendConfirmation() => View(new AccountEmailInputModel());
+
+    [AllowAnonymous]
+    [EnableRateLimiting("account-email")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendConfirmation(
+        AccountEmailInputModel model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        await accountEmailService.RequestEmailConfirmationAsync(model.Email, cancellationToken);
+        return RedirectToAction(nameof(ConfirmationEmailRequested));
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ConfirmationEmailRequested() =>
+        View("EmailRequestComplete", "If an account needs email confirmation, instructions will be sent.");
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ConfirmEmail(string? userId, string? token)
+    {
+        SetSensitiveResponseHeaders();
+        return View(new ConfirmEmailInputModel
+        {
+            UserId = userId ?? string.Empty,
+            Token = token ?? string.Empty
+        });
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmEmail(
+        ConfirmEmailInputModel model,
+        CancellationToken cancellationToken)
+    {
+        SetSensitiveResponseHeaders();
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var result = await accountEmailService.ConfirmEmailAsync(
+            model.UserId,
+            model.Token,
+            cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                "The confirmation link is invalid or expired. Request a new confirmation email.");
+            model.Token = string.Empty;
+            ModelState.Remove(nameof(model.Token));
+            return View(model);
+        }
+
+        return View("EmailRequestComplete", "Email address confirmed. An administrator must activate your account before sign-in.");
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ResetPassword(string? userId, string? token)
+    {
+        SetSensitiveResponseHeaders();
+        return View(new ResetPasswordInputModel
+        {
+            UserId = userId ?? string.Empty,
+            Token = token ?? string.Empty
+        });
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(
+        ResetPasswordInputModel model,
+        CancellationToken cancellationToken)
+    {
+        SetSensitiveResponseHeaders();
+        if (!ModelState.IsValid)
+        {
+            ClearResetPassword(model);
+            return View(model);
+        }
+
+        var result = await accountEmailService.ResetPasswordAsync(
+            model.UserId,
+            model.Token,
+            model.NewPassword,
+            cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                result.Error?.Message ??
+                    throw new InvalidOperationException("Failed password reset result has no error."));
+            ClearResetPassword(model);
+            return View(model);
+        }
+
+        return RedirectToAction(nameof(PasswordResetComplete));
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult PasswordResetComplete() => View();
+
+    [AllowAnonymous]
+    [HttpGet]
     public IActionResult AccessDenied() => View();
 
     private IActionResult RedirectToLocal(string? returnUrl) =>
@@ -259,6 +403,21 @@ public sealed class AccountController(
         ModelState.Remove(nameof(model.CurrentPassword));
         ModelState.Remove(nameof(model.NewPassword));
         ModelState.Remove(nameof(model.ConfirmPassword));
+    }
+
+    private void ClearResetPassword(ResetPasswordInputModel model)
+    {
+        model.NewPassword = string.Empty;
+        model.ConfirmPassword = string.Empty;
+        ModelState.Remove(nameof(model.NewPassword));
+        ModelState.Remove(nameof(model.ConfirmPassword));
+    }
+
+    private void SetSensitiveResponseHeaders()
+    {
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
     }
 
     private bool CanUseInitialSetup()

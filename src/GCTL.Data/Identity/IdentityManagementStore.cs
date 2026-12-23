@@ -98,6 +98,17 @@ internal sealed class IdentityManagementStore(
         return ToProfile(user, roles);
     }
 
+    public async Task<IdentityUserProfile?> GetUserByEmailAsync(
+        string email,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await userManager.FindByEmailAsync(email);
+        return user is null
+            ? null
+            : await IdentityProfileMapper.ToProfileAsync(user, userManager);
+    }
+
     public async Task<Result<IdentityUserProfile>> CreateUserAsync(
         NewIdentityUser user,
         CancellationToken cancellationToken)

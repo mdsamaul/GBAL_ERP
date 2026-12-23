@@ -1,5 +1,7 @@
 using GCTL.Core.Auditing;
+using GCTL.Core.Email;
 using GCTL.Core.Identity;
+using GCTL.Data.Email;
 using GCTL.Data.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -44,10 +46,15 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddSignInManager()
             .AddDefaultTokenProviders();
+        services.Configure<DataProtectionTokenProviderOptions>(options =>
+            options.TokenLifespan = TimeSpan.FromHours(2));
 
         services.AddScoped<IIdentityManagementStore, IdentityManagementStore>();
         services.AddScoped<IIdentityAuthenticator, IdentityAuthenticator>();
         services.AddScoped<IEmailConfirmationTokenStore, IdentityEmailConfirmationTokenStore>();
+        services.AddScoped<IPasswordResetTokenStore, IdentityPasswordResetTokenStore>();
+        services.Configure<EmailSmtpOptions>(configuration.GetSection("Email:Smtp"));
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IAuditEventQueryStore, AuditEventQueryStore>();
         return services;
     }

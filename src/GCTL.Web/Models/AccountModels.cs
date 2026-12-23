@@ -66,3 +66,36 @@ public sealed class ChangePasswordInputModel
     [Display(Name = "Confirm new password")]
     public string ConfirmPassword { get; set; } = string.Empty;
 }
+
+public sealed class AccountEmailInputModel
+{
+    [Required, EmailAddress, StringLength(256)]
+    public string Email { get; set; } = string.Empty;
+}
+
+public sealed class ConfirmEmailInputModel
+{
+    [Required]
+    public string UserId { get; set; } = string.Empty;
+
+    [Required, StringLength(2048)]
+    public string Token { get; set; } = string.Empty;
+}
+
+public sealed class ResetPasswordInputModel
+{
+    [Required]
+    public string UserId { get; set; } = string.Empty;
+
+    [Required, StringLength(2048)]
+    public string Token { get; set; } = string.Empty;
+
+    [Required, StringLength(100, MinimumLength = 12)]
+    [DataType(DataType.Password)]
+    [Display(Name = "New password")]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), Compare(nameof(NewPassword))]
+    [Display(Name = "Confirm new password")]
+    public string ConfirmPassword { get; set; } = string.Empty;
+}

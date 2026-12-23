@@ -13,7 +13,9 @@ namespace GCTL.Api.Controllers;
 [ApiController]
 [Route("api/users")]
 [Tags("Users")]
-public sealed class UsersController(IUserManagementService userManagementService)
+public sealed class UsersController(
+    IUserManagementService userManagementService,
+    IAccountEmailService accountEmailService)
     : ApiControllerBase
 {
     [Authorize(Policy = "Permission:User.View")]
@@ -57,7 +59,7 @@ public sealed class UsersController(IUserManagementService userManagementService
     [HttpPost]
     [EndpointName("CreateGctlUser")]
     [EndpointSummary("Create a user using the ASP.NET Core Identity password hasher.")]
-    [EndpointDescription("New users start pending activation and email confirmation; no role is assigned automatically.")]
+    [EndpointDescription("New users start pending activation and email confirmation; no role is assigned automatically. The response includes X-GCTL-Confirmation-Email: sent or not-sent.")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -82,7 +84,28 @@ public sealed class UsersController(IUserManagementService userManagementService
 
         var user = ApiResponseMapper.ToResponse(result.Value ??
             throw new InvalidOperationException("Successful user creation returned no profile."));
+        var delivery = await accountEmailService.SendConfirmationEmailAsync(user.Id, cancellationToken);
+        Response.Headers["X-GCTL-Confirmation-Email"] = delivery.IsSuccess ? "sent" : "not-sent";
         return CreatedAtAction(nameof(GetUser), new { userId = user.Id }, user);
+    }
+
+    [Authorize(Policy = "Permission:User.Update")]
+    [HttpPost("{userId}/confirmation-email")]
+    [EndpointName("SendGctlUserConfirmationEmail")]
+    [EndpointSummary("Send or resend a confirmation email to a user.")]
+    [EndpointDescription("The Identity confirmation token is delivered by email and is never returned by the API.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SendConfirmationEmail(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        var result = await accountEmailService.SendConfirmationEmailAsync(userId, cancellationToken);
+        return result.IsSuccess
+            ? NoContent()
+            : FromError(result.Error ??
+                throw new InvalidOperationException("Failed confirmation delivery returned no error."));
     }
 
     [Authorize(Policy = "Permission:User.Update")]

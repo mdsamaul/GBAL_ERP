@@ -25,6 +25,29 @@ public sealed record ConfirmEmailRequest
     public required string Token { get; init; }
 }
 
+/// <summary>Requests a confirmation or password-reset email for an address.</summary>
+public sealed record AccountEmailRequest
+{
+    [Required, EmailAddress, StringLength(256)]
+    public required string Email { get; init; }
+}
+
+/// <summary>Resets a password with a token delivered to the account email address.</summary>
+public sealed record ResetPasswordRequest
+{
+    [Required]
+    public required string UserId { get; init; }
+
+    [Required, StringLength(2048)]
+    public required string Token { get; init; }
+
+    [Required, StringLength(100, MinimumLength = 12)]
+    public required string NewPassword { get; init; }
+}
+
+/// <summary>Generic response that does not reveal whether an account exists.</summary>
+public sealed record AccountEmailRequestAcceptedResponse(string Message);
+
 /// <summary>Current and replacement credentials for the authenticated user.</summary>
 public sealed record ChangePasswordRequest
 {
