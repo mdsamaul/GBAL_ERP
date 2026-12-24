@@ -1,0 +1,73 @@
+@model IReadOnlyList<GCTL.Data.Models.DeleteHistory>
+@{
+    ViewData["Title"] = "Delete History";
+    var page = (int)(ViewBag.Page ?? 1);
+    var pageSize = (int)(ViewBag.PageSize ?? 50);
+    var total = (int)(ViewBag.Total ?? 0);
+    var search = ViewBag.Search as string;
+}
+
+<div class="container-fluid py-3">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Delete History</h5>
+            <form method="get" class="d-flex gap-2">
+                <input type="text" name="search" value="@search" class="form-control form-control-sm" placeholder="Search table, user, value..." />
+                <button type="submit" class="btn btn-sm btn-primary">Search</button>
+            </form>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table table-sm table-striped table-bordered">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Table</th>
+                        <th>Field 1</th>
+                        <th>Field 2</th>
+                        <th>Field 3</th>
+                        <th>Deleted By</th>
+                        <th>Deleted Date</th>
+                        <th>IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted">No delete history records found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>@item.AutoId</td>
+                                <td>@item.TableName</td>
+                                <td>@item.Field1</td>
+                                <td>@item.Field2</td>
+                                <td>@item.Field3</td>
+                                <td>@item.Luser</td>
+                                <td>@item.Ldate?.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td>@item.Lip</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+            <div class="d-flex justify-content-between align-items-center">
+                <small class="text-muted">Total: @total</small>
+                <div class="d-flex gap-2">
+                    @if (page > 1)
+                    {
+                        <a class="btn btn-sm btn-outline-secondary" href="?page=@(page - 1)&pageSize=@pageSize&search=@search">Previous</a>
+                    }
+                    @if (page * pageSize < total)
+                    {
+                        <a class="btn btn-sm btn-outline-secondary" href="?page=@(page + 1)&pageSize=@pageSize&search=@search">Next</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
