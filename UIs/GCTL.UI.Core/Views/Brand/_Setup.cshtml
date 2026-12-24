@@ -1,0 +1,19 @@
+﻿@model GCTL.Core.ViewModels.Brand.BrandSetupViewModel
+<form id="brand-form" class="card p-3">
+    <input type="hidden" asp-for="Id" />
+    <div class="mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="BrandName" class="form-label small fw-semibold">Brand Name</label>
+        </div>
+        <input asp-for="BrandName" class="form-control form-control-sm" />
+    </div>
+    <div class="mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="CompanyCode" class="form-label small fw-semibold">Company</label>
+            <button type="button" class="btn btn-link btn-sm p-0 js-quick-add" data-url="/Companies" data-target="#CompanyCode" data-title="Add Company"><i class="fas fa-plus-circle"></i></button>
+        </div>
+        <select asp-for="CompanyCode" class="form-select form-select-sm custom-select-single" data-ajax-url="/Lookup/Companies" data-page-size="10" data-placeholder="Select Company"></select>
+    </div>
+    <partial name="_Auditing" model="Model" />
+    @await Html.PartialAsync("_Toolbars", new GCTL.UI.Core.ViewModels.ToobarModel { IsPlain = true, ShowSave = true, ShowClear = true, SaveBtnClass = "js-brand-save", ClearBtnClass = "js-brand-clear" })
+</form>

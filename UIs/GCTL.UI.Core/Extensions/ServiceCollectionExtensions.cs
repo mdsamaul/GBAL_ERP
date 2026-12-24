@@ -1,4 +1,4 @@
-﻿using GCTL.Core.Configurations;
+using GCTL.Core.Configurations;
 using GCTL.Core.Data;
 using GCTL.Core.Interfaces.Services;
 using GCTL.Core.ViewModels.Email;

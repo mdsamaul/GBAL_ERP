@@ -1,0 +1,28 @@
+﻿@model GCTL.Core.ViewModels.Brand.BrandSetupViewModel
+@{
+    ViewData["Title"] = "Brand Setup";
+}
+
+<div class="container-fluid py-2">
+    @await Html.PartialAsync("_Toolbars", new GCTL.UI.Core.ViewModels.ToobarModel
+    {
+        Title = "Brand Setup",
+        ShowSave = true, ShowClear = true, ShowDelete = true,
+        SaveBtnClass = "js-brand-save",
+        ClearBtnClass = "js-brand-clear",
+        DeleteBtnClass = "js-brand-delete"
+    })
+    <div class="row g-3">
+        <div class="col-lg-5">
+            @await Html.PartialAsync("_Setup", Model)
+        </div>
+        <div class="col-lg-7">
+            @await Html.PartialAsync("_Grid")
+        </div>
+    </div>
+    <partial name="_BottomNavigation" />
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/brand.js" asp-append-version="true"></script>
+}
