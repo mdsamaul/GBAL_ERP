@@ -77,6 +77,14 @@
     .pb-resize-corner:hover {
         background: linear-gradient(135deg, transparent 50%, #2563eb 50%);
     }
+    .pb-grid-toolbar .custom-dd-wrapper {
+        width: auto !important;
+        min-width: 92px;
+        display: inline-block !important;
+    }
+    .pb-grid-toolbar .pb-dd-pos .custom-dd-wrapper {
+        min-width: 145px;
+    }
 </style>
 
 <div class="container-fluid py-2">
@@ -253,24 +261,30 @@
             <div class="border rounded p-2 bg-white">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
                     <span class="small fw-bold text-secondary"><i class="fas fa-table me-1"></i>Live Grid Designer &amp; Preview</span>
-                    <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <div class="d-flex flex-wrap align-items-center gap-2 small pb-grid-toolbar">
                         <label class="mb-0 fw-semibold">Position:</label>
-                        <select id="GridPosition" class="form-select form-select-sm w-auto custom-select-single" data-placeholder="Position">
-                            <option value="Right" selected>Right Side (5 / 7)</option>
-                            <option value="Bottom">Bottom (Full Width)</option>
-                        </select>
+                        <div class="pb-dd-pos">
+                            <select id="GridPosition" class="form-select form-select-sm custom-select-single" data-placeholder="Position">
+                                <option value="Right" selected>Right Side (5 / 7)</option>
+                                <option value="Bottom">Bottom (Full Width)</option>
+                            </select>
+                        </div>
                         <label class="mb-0 fw-semibold">Head Align:</label>
-                        <select id="GridHeaderAlign" class="form-select form-select-sm w-auto custom-select-single" data-placeholder="Head Align">
-                            <option value="left" selected>Left</option>
-                            <option value="center">Center</option>
-                            <option value="right">Right</option>
-                        </select>
+                        <div>
+                            <select id="GridHeaderAlign" class="form-select form-select-sm custom-select-single" data-placeholder="Head Align">
+                                <option value="left" selected>Left</option>
+                                <option value="center">Center</option>
+                                <option value="right">Right</option>
+                            </select>
+                        </div>
                         <label class="mb-0 fw-semibold">Body Align:</label>
-                        <select id="GridBodyAlign" class="form-select form-select-sm w-auto custom-select-single" data-placeholder="Body Align">
-                            <option value="left" selected>Left</option>
-                            <option value="center">Center</option>
-                            <option value="right">Right</option>
-                        </select>
+                        <div>
+                            <select id="GridBodyAlign" class="form-select form-select-sm custom-select-single" data-placeholder="Body Align">
+                                <option value="left" selected>Left</option>
+                                <option value="center">Center</option>
+                                <option value="right">Right</option>
+                            </select>
+                        </div>
                         <div class="form-check form-check-inline mb-0">
                             <input type="checkbox" id="GridHeaderBold" class="form-check-input" checked />
                             <label class="form-check-label fw-bold" for="GridHeaderBold">B</label>
