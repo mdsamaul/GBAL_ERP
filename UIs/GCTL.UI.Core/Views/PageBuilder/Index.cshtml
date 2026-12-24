@@ -85,6 +85,52 @@
     .pb-grid-toolbar .pb-dd-pos .custom-dd-wrapper {
         min-width: 145px;
     }
+    .pb-builder-table th {
+        white-space: nowrap;
+        font-size: .76rem;
+        vertical-align: middle;
+    }
+    .pb-builder-table td {
+        vertical-align: middle;
+    }
+    .pb-builder-table .f-col,
+    .pb-builder-table .f-lbl,
+    .pb-builder-table .c-name,
+    .pb-builder-table .c-lbl {
+        min-width: 120px;
+    }
+    .pb-builder-table .f-colw {
+        min-width: 56px;
+        text-align: center;
+    }
+    .pb-builder-table .f-height {
+        min-width: 64px;
+        text-align: center;
+    }
+    .pb-builder-table .f-lookup {
+        min-width: 130px;
+    }
+    .pb-builder-table .f-quick {
+        min-width: 105px;
+    }
+    .pb-builder-table .c-sql,
+    .pb-builder-table .c-linq {
+        min-width: 210px;
+    }
+    .pb-builder-table .j-alias {
+        min-width: 60px;
+    }
+    .pb-builder-table .j-selalias {
+        min-width: 115px;
+    }
+    .pb-builder-table .custom-dd-wrapper {
+        min-width: 90px;
+        font-size: .8rem;
+    }
+    .pb-builder-table td:nth-child(3) .custom-dd-wrapper,
+    .pb-builder-table td:nth-child(4) .custom-dd-wrapper {
+        min-width: 130px;
+    }
 </style>
 
 <div class="container-fluid py-2">
@@ -215,7 +261,7 @@
             </div>
         </div>
         <div class="card-body table-responsive p-2">
-            <table class="table table-sm table-bordered align-middle mb-0" id="fieldsTable">
+            <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="fieldsTable">
                 <thead class="table-light">
                     <tr>
                         <th>Column Name</th>
@@ -343,7 +389,7 @@
             </div>
         </div>
         <div class="card-body table-responsive p-2">
-            <table class="table table-sm table-bordered align-middle mb-2" id="joinsTable">
+            <table class="table table-sm table-bordered align-middle mb-2 pb-builder-table" id="joinsTable">
                 <thead class="table-light">
                     <tr>
                         <th style="width:120px;">Join Type</th>
@@ -396,7 +442,7 @@
             </div>
         </div>
         <div class="card-body table-responsive p-2">
-            <table class="table table-sm table-bordered align-middle mb-0" id="computedColsTable">
+            <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="computedColsTable">
                 <thead class="table-light">
                     <tr>
                         <th>Alias (ColumnName)</th>
