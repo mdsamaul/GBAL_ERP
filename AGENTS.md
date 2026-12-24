@@ -17,7 +17,7 @@ Anyone (developer or AI agent) writing or modifying code in this repository **MU
 - **Styles:** Use the existing shared CSS (`layout.css`, `toolbars.css`, `custom-datatable.css`, `site.css`, `gctl-shell.css`, `selectCSS.css`, `Loading.css`). Do not introduce conflicting UI frameworks or custom themes.
 
 ## 3. Performance, Pagination & Controls (Zero Buffering)
-- **Grids:** Always use server-side DataTables pagination via `$.baseGrid.init({ serverSide: true, pageLength: 10, ... })` (`custom-datatable.js`) and backend `PaginationService` / `Skip`/`Take`.
+- **Grids:** Always use server-side DataTables pagination via `$.baseGrid.init({ serverSide: true, pageLength: 10, order: [[1, "desc"]], ... })` (`custom-datatable.js`) and backend `PaginationService` / `Skip`/`Take`, defaulting to **newest-created first (`OrderByDescending`)** so newly created items always appear at the top.
 - **Dropdowns (Single & Multiple):** Always use `.custom-select-single` or `.custom-select-multi` (`custom-select-2.js`). For large tables (Employees, Customers, Users, etc.), **never** dump all rows into `ViewBag` on `Index()`; use `data-ajax-url="/Lookup/<Endpoint>"` and `data-page-size="10"` so dropdowns load **10 items per page** on demand.
 - **Date Pickers:** Always use the shared `flatpickr` / `flatpickrHelper` (`flatpickerauto.js`).
 

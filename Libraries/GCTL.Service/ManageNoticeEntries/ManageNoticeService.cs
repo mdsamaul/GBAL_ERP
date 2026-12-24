@@ -412,7 +412,7 @@ namespace GCTL.Service.ManageNoticeEntries
                     "status" => sortDirection.ToLower() == "asc" ? filterQuery.OrderBy(a => a.Status) : filterQuery.OrderByDescending(a => a.Status),
                     "entrydate" => sortDirection.ToLower() == "asc" ? filterQuery.OrderBy(a => a.EntryDate) : filterQuery.OrderByDescending(a => a.EntryDate),
                     "prioritylevel" => sortDirection.ToLower() == "asc" ? filterQuery.OrderBy(a => a.PriorityLevel) : filterQuery.OrderByDescending(a => a.PriorityLevel),
-                    _ => filterQuery.OrderBy(a => a.Tc)
+                    _ => filterQuery.OrderByDescending(a => a.Tc)
                 };
             }
             else
