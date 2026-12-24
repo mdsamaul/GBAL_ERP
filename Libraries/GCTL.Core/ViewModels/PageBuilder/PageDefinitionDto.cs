@@ -12,6 +12,9 @@ public class PageDefinitionDto
     public bool CreateMenu { get; set; } = true;
     public bool ExecuteSqlOnDb { get; set; } = false;
     public bool WriteFilesToProject { get; set; } = false;
+    public string QueryMode { get; set; } = "SP"; // SP or LINQ
+    public string? StoredProcedureName { get; set; }
+    public bool HasSavedDesign { get; set; }
 
     public List<PageFieldDto> Fields { get; set; } = new();
     public List<PageJoinDto> Joins { get; set; } = new();
@@ -30,8 +33,17 @@ public class PageFieldDto
     public string? LookupUrl { get; set; }
     public string? QuickAddUrl { get; set; }
     public bool ShowQuickAddPlus { get; set; }
+    public bool IsReadOnly { get; set; }
+    public bool IsHidden { get; set; }
+    public int SortOrder { get; set; }
     public int ColWidth { get; set; } = 6; // Bootstrap 1-12
     public int HeightPx { get; set; } = 36;
+}
+
+public class SpUpdateRequestDto
+{
+    public string ProcedureName { get; set; } = string.Empty;
+    public string SqlDefinition { get; set; } = string.Empty;
 }
 
 public class PageTableInfoDto

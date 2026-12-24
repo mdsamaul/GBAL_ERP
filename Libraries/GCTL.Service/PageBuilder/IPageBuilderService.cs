@@ -13,4 +13,8 @@ public interface IPageBuilderService
     Task<List<SpInfoDto>> GetStoredProceduresAsync();
     Task<List<SpParameterDto>> GetStoredProcedureParametersAsync(string spName);
     Task<SpExecuteResultDto> ExecuteStoredProcedureAsync(SpExecuteRequestDto request);
+    Task<PageDefinitionDto?> GetSavedDesignAsync(string tableName, string contentRootPath);
+    Task SaveDesignAsync(PageDefinitionDto definition, string contentRootPath);
+    Task<string> GetStoredProcedureDefinitionAsync(string spName);
+    Task<(bool Success, string Message)> SaveOrUpdateStoredProcedureAsync(string sqlDefinition);
 }

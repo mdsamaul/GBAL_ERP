@@ -88,13 +88,16 @@
                 <small class="text-muted">SQL টেবিল সিলেক্ট বা তৈরি, মাউস ড্র্যাগ দিয়ে ফিল্ড ডিজাইন, জয়েন, Stored Procedure এক্সিকিউট ও মেনু তৈরি করুন</small>
             </div>
             <div class="d-flex gap-2">
+                <button type="button" id="btnSaveDesignDraft" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-save me-1"></i> Save Design
+                </button>
                 <button type="button" id="btnPreviewGenerate" class="btn btn-primary btn-sm">
                     <i class="fas fa-code me-1"></i> Preview Code &amp; SQL
                 </button>
                 @if (isDev)
                 {
                     <button type="button" id="btnGenerateAndApply" class="btn btn-success btn-sm">
-                        <i class="fas fa-bolt me-1"></i> Create Table, SP, Files &amp; Menu
+                        <i class="fas fa-bolt me-1"></i> Update &amp; Publish
                     </button>
                 }
             </div>
@@ -156,6 +159,17 @@
                     <label class="form-label small fw-semibold mb-1">Menu Icon (FontAwesome)</label>
                     <input type="text" id="MenuIcon" class="form-control form-control-sm" value="fas fa-tags" />
                 </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Query Mode (Grid &amp; Join)</label>
+                    <select id="QueryMode" class="form-select form-select-sm">
+                        <option value="SP" selected>Stored Procedure (Dapper SP)</option>
+                        <option value="LINQ">LINQ Join (EF Core)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Linked Stored Procedure</label>
+                    <input type="text" id="LinkedSpName" class="form-control form-control-sm" placeholder="e.g. dbo.usp_Brand_GetPaginated" />
+                </div>
                 <div class="col-md-3 d-flex align-items-end">
                     <div class="form-check">
                         <input type="checkbox" id="CreateMenu" class="form-check-input" checked />
@@ -187,6 +201,8 @@
                         <th>Lookup URL (10/page)</th>
                         <th>Quick-Add URL (+)</th>
                         <th class="text-center" title="Show + icon next to dropdown">+ Icon</th>
+                        <th class="text-center">ReadOnly</th>
+                        <th class="text-center">Hide</th>
                         <th class="text-center">Req</th>
                         <th class="text-center">Grid</th>
                         <th class="text-center">Search</th>
@@ -210,8 +226,28 @@
             </button>
         </div>
         <div class="card-body p-2">
-            <div id="visualFormCanvas" class="pb-designer-canvas">
+            <div id="visualFormCanvas" class="pb-designer-canvas mb-3">
                 <div class="row g-2" id="visualFormRow"></div>
+            </div>
+            <div class="border rounded p-2 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-secondary"><i class="fas fa-table me-1"></i>Live Grid Preview (Server-Side Pagination &amp; Joins)</span>
+                    <span class="badge bg-light text-dark border" id="gridQueryModeBadge">Mode: Stored Procedure</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
+                    <div>Show <select class="form-select form-select-sm d-inline-block w-auto"><option>10</option></select> entries</div>
+                    <div>Search: <input type="text" class="form-control form-control-sm d-inline-block w-auto" readonly placeholder="Search..." /></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-1" id="visualGridPreviewTable">
+                        <thead class="table-light"></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center small text-muted">
+                    <span>Showing 1 to 1 of 1 entries (Newest first)</span>
+                    <span>Previous | <strong>1</strong> | Next</span>
+                </div>
             </div>
         </div>
     </div>
@@ -267,14 +303,22 @@
                     <label class="form-label small fw-semibold mb-1">Or Type SP Name</label>
                     <input type="text" id="SpCustomName" class="form-control form-control-sm" placeholder="e.g. dbo.usp_Brand_GetPaginated" />
                 </div>
-                <div class="col-md-3 d-flex gap-2">
+                <div class="col-md-4 d-flex gap-2">
                     <button type="button" id="btnLoadSpParams" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-sliders-h me-1"></i> Load Params
+                        <i class="fas fa-sliders-h me-1"></i> Load Params &amp; SQL
+                    </button>
+                    <button type="button" id="btnUpdateSpInDb" class="btn btn-warning btn-sm">
+                        <i class="fas fa-save me-1"></i> Update SP
                     </button>
                     <button type="button" id="btnExecuteSp" class="btn btn-success btn-sm">
                         <i class="fas fa-play me-1"></i> Execute SP
                     </button>
                 </div>
+            </div>
+
+            <div class="mb-2" id="spSqlEditorWrap" style="display:none;">
+                <label class="form-label small fw-semibold mb-1">Stored Procedure SQL (Edit &amp; Click "Update SP" to apply in DB)</label>
+                <textarea id="spSqlEditor" class="form-control form-control-sm font-monospace" rows="7" placeholder="CREATE OR ALTER PROCEDURE ..."></textarea>
             </div>
 
             <div id="spParamsContainer" class="row g-2 mb-3"></div>
@@ -324,5 +368,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/lib/jquery-ui/dist/jquery-ui.min.js" asp-append-version="true"></script>
     <script src="~/js/pages/PageBuilder.js" asp-append-version="true"></script>
 }

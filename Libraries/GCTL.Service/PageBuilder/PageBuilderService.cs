@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using GCTL.Core.ViewModels.PageBuilder;
 using GCTL.Data.Context;
@@ -330,7 +331,7 @@ public class PageBuilderService : IPageBuilderService
             EntityCode = BuildEntityCode(entityName, definition.Fields),
             ViewModelCode = BuildViewModelCode(module, definition.Fields, definition.Joins),
             InterfaceCode = BuildInterfaceCode(module),
-            ServiceCode = BuildServiceCode(module, entityName, pk, definition.Fields),
+            ServiceCode = BuildServiceCode(module, entityName, pk, definition.Fields, definition.Joins, definition.QueryMode, definition.StoredProcedureName),
             ControllerCode = BuildControllerCode(module, pageTitle),
             IndexViewCode = BuildIndexViewCode(module, pageTitle),
             SetupViewCode = BuildSetupViewCode(module, definition.Fields),
@@ -381,6 +382,8 @@ public class PageBuilderService : IPageBuilderService
                 await File.WriteAllTextAsync(fullPath, content, Encoding.UTF8);
                 result.WrittenFiles.Add(relPath);
             }
+
+            await SaveDesignAsync(definition, contentRootPath);
         }
 
         return result;
@@ -556,8 +559,103 @@ public interface I{module}Service
 ";
     }
 
-    private static string BuildServiceCode(string module, string entityName, string pk, List<PageFieldDto> fields)
+    private static string BuildServiceCode(
+        string module,
+        string entityName,
+        string pk,
+        List<PageFieldDto> fields,
+        List<PageJoinDto> joins,
+        string queryMode,
+        string? customSpName)
     {
+        if (string.Equals(queryMode, "LINQ", StringComparison.OrdinalIgnoreCase))
+        {
+            var joinLines = new StringBuilder();
+            var selectLines = new StringBuilder();
+            selectLines.AppendLine($"            Id = t.{pk},");
+            foreach (var f in fields)
+            {
+                selectLines.AppendLine($"            {f.ColumnName} = t.{f.ColumnName},");
+            }
+
+            for (int i = 0; i < joins.Count; i++)
+            {
+                var j = joins[i];
+                var jEntity = ToPascalCase(j.JoinTable);
+                var alias = string.IsNullOrWhiteSpace(j.Alias) ? $"j{i + 1}" : j.Alias;
+                if (string.Equals(j.JoinType, "INNER JOIN", StringComparison.OrdinalIgnoreCase))
+                {
+                    joinLines.AppendLine($"            join {alias} in _context.Set<{jEntity}>().AsNoTracking() on t.{j.LocalColumn} equals {alias}.{j.ForeignColumn}");
+                    selectLines.AppendLine($"            {j.SelectAlias} = {alias}.{j.SelectColumn},");
+                }
+                else
+                {
+                    joinLines.AppendLine($"            join {alias}Tmp in _context.Set<{jEntity}>().AsNoTracking() on t.{j.LocalColumn} equals {alias}Tmp.{j.ForeignColumn} into {alias}Grp");
+                    joinLines.AppendLine($"            from {alias} in {alias}Grp.DefaultIfEmpty()");
+                    selectLines.AppendLine($"            {j.SelectAlias} = {alias} != null ? {alias}.{j.SelectColumn} : null,");
+                }
+            }
+
+            var firstText = fields.FirstOrDefault(f => f.IsSearchable && f.SqlType.StartsWith("nvarchar", StringComparison.OrdinalIgnoreCase));
+            var searchBlock = firstText != null
+                ? $@"        if (!string.IsNullOrWhiteSpace(search))
+        {{
+            var s = search.Trim();
+            query = query.Where(x => x.{firstText.ColumnName} != null && x.{firstText.ColumnName}.Contains(s));
+        }}"
+                : "        // Add custom LINQ search filters as needed";
+
+            return $@"using GCTL.Core.ViewModels.{module};
+using GCTL.Data.Context;
+using GCTL.Data.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace GCTL.Service.{module};
+
+public class {module}Service : I{module}Service
+{{
+    private readonly GctlHrmContext _context;
+
+    public {module}Service(GctlHrmContext context)
+    {{
+        _context = context;
+    }}
+
+    public async Task<(List<{module}SetupViewModel> Data, int TotalRecords)> GetPaginatedAsync(
+        string? search, int page, int pageSize, string? sortColumn, string? sortDirection)
+    {{
+        var query =
+            from t in _context.Set<{entityName}>().AsNoTracking()
+{joinLines}            select new {module}SetupViewModel
+            {{
+{selectLines.ToString().TrimEnd()}
+            }};
+
+{searchBlock}
+
+        var total = await query.CountAsync();
+        var data = await query
+            .OrderByDescending(x => x.Id)
+            .Skip((Math.Max(1, page) - 1) * Math.Max(1, pageSize))
+            .Take(Math.Max(1, pageSize))
+            .ToListAsync();
+
+        return (data, total);
+    }}
+
+    public Task<{module}SetupViewModel?> GetByIdAsync(int id)
+        => Task.FromResult<{module}SetupViewModel?>(new {module}SetupViewModel {{ Id = id }});
+
+    public Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model)
+        => Task.FromResult((true, ""Saved successfully.""));
+
+    public Task<(bool Success, string Message)> DeleteAsync(List<int> ids, string? deletedBy, string? ip, string? mac)
+        => Task.FromResult((true, ""Deleted successfully.""));
+}}
+";
+        }
+
+        var spName = string.IsNullOrWhiteSpace(customSpName) ? $"usp_{module}_GetPaginated" : customSpName.Trim();
         return $@"using System.Data;
 using Dapper;
 using GCTL.Core.ViewModels.{module};
@@ -580,7 +678,7 @@ public class {module}Service : I{module}Service
     {{
         using var conn = _dapperContext.CreateConnection();
         var rows = (await conn.QueryAsync<{module}SetupViewModel>(
-            ""usp_{module}_GetPaginated"",
+            ""{spName}"",
             new {{ SearchTerm = search, PageNumber = page, PageSize = pageSize, SortColumn = sortColumn ?? ""{pk}"", SortDirection = sortDirection ?? ""DESC"" }},
             commandType: CommandType.StoredProcedure)).ToList();
 
@@ -699,8 +797,16 @@ public class {module}Controller : BaseController
         sb.AppendLine("    <div class=\"row g-2\">");
         foreach (var f in fields)
         {
+            if (f.IsHidden)
+            {
+                sb.AppendLine($"    <input type=\"hidden\" asp-for=\"{f.ColumnName}\" />");
+                continue;
+            }
+
             var colWidth = Math.Clamp(f.ColWidth <= 0 ? 6 : f.ColWidth, 1, 12);
             var heightPx = Math.Clamp(f.HeightPx <= 0 ? 36 : f.HeightPx, 28, 300);
+            var roAttr = f.IsReadOnly ? " readonly=\"readonly\"" : "";
+            var disAttr = f.IsReadOnly ? " disabled=\"disabled\"" : "";
             sb.AppendLine($"    <div class=\"col-md-{colWidth} mb-2\">");
             sb.AppendLine($"        <div class=\"d-flex justify-content-between align-items-center\">");
             sb.AppendLine($"            <label asp-for=\"{f.ColumnName}\" class=\"form-label small fw-semibold\">{f.Label}</label>");
@@ -716,23 +822,23 @@ public class {module}Controller : BaseController
                 var cls = f.InputType == "MultiDropdown" ? "custom-select-multi" : "custom-select-single";
                 var mult = f.InputType == "MultiDropdown" ? " multiple=\"multiple\"" : "";
                 var ajax = !string.IsNullOrWhiteSpace(f.LookupUrl) ? $" data-ajax-url=\"{f.LookupUrl}\" data-page-size=\"10\"" : "";
-                sb.AppendLine($"        <select asp-for=\"{f.ColumnName}\" class=\"form-select form-select-sm {cls}\"{mult}{ajax} data-placeholder=\"Select {f.Label}\" style=\"height: {heightPx}px;\"></select>");
+                sb.AppendLine($"        <select asp-for=\"{f.ColumnName}\" class=\"form-select form-select-sm {cls}\"{mult}{ajax}{disAttr} data-placeholder=\"Select {f.Label}\" style=\"height: {heightPx}px;\"></select>");
             }
             else if (f.InputType == "Date")
             {
-                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm custom-datepicker\" placeholder=\"Select Date\" style=\"height: {heightPx}px;\" />");
+                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm custom-datepicker\" placeholder=\"Select Date\"{roAttr} style=\"height: {heightPx}px;\" />");
             }
             else if (f.InputType == "Checkbox")
             {
-                sb.AppendLine($"        <div class=\"form-check pt-1\"><input asp-for=\"{f.ColumnName}\" class=\"form-check-input\" type=\"checkbox\" /></div>");
+                sb.AppendLine($"        <div class=\"form-check pt-1\"><input asp-for=\"{f.ColumnName}\" class=\"form-check-input\" type=\"checkbox\"{disAttr} /></div>");
             }
             else if (f.InputType == "TextArea")
             {
-                sb.AppendLine($"        <textarea asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\" style=\"height: {heightPx}px;\"></textarea>");
+                sb.AppendLine($"        <textarea asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\"{roAttr} style=\"height: {heightPx}px;\"></textarea>");
             }
             else
             {
-                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\" style=\"height: {heightPx}px;\" />");
+                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\"{roAttr} style=\"height: {heightPx}px;\" />");
             }
             sb.AppendLine("    </div>");
         }
@@ -963,6 +1069,68 @@ public class {module}Controller : BaseController
                 ElapsedMs = sw.ElapsedMilliseconds,
                 Message = ex.Message
             };
+        }
+    }
+
+    public async Task<PageDefinitionDto?> GetSavedDesignAsync(string tableName, string contentRootPath)
+    {
+        if (!IsValidIdentifier(tableName)) return null;
+        var path = Path.Combine(contentRootPath, "App_Data", "PageDesigns", $"{tableName}.json");
+        if (!File.Exists(path)) return null;
+
+        var json = await File.ReadAllTextAsync(path, Encoding.UTF8);
+        var dto = JsonSerializer.Deserialize<PageDefinitionDto>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        if (dto != null) dto.HasSavedDesign = true;
+        return dto;
+    }
+
+    public async Task SaveDesignAsync(PageDefinitionDto definition, string contentRootPath)
+    {
+        if (!IsValidIdentifier(definition.TableName)) return;
+        var dir = Path.Combine(contentRootPath, "App_Data", "PageDesigns");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"{definition.TableName.Trim()}.json");
+        var json = JsonSerializer.Serialize(definition, new JsonSerializerOptions { WriteIndented = true });
+        await File.WriteAllTextAsync(path, json, Encoding.UTF8);
+    }
+
+    public async Task<string> GetStoredProcedureDefinitionAsync(string spName)
+    {
+        if (string.IsNullOrWhiteSpace(spName)) return string.Empty;
+        var parts = spName.Trim().Split('.');
+        if (parts.Length > 2 || parts.Any(p => !IsValidIdentifier(p.Trim('[', ']')))) return string.Empty;
+        var clean = string.Join(".", parts.Select(p => p.Trim('[', ']')));
+
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = "SELECT OBJECT_DEFINITION(OBJECT_ID(@SpName))";
+            cmd.Parameters.Add(new SqlParameter("@SpName", SqlDbType.NVarChar, 256) { Value = clean });
+            var res = await cmd.ExecuteScalarAsync();
+            return res as string ?? string.Empty;
+        }
+        return string.Empty;
+    }
+
+    public async Task<(bool Success, string Message)> SaveOrUpdateStoredProcedureAsync(string sqlDefinition)
+    {
+        if (string.IsNullOrWhiteSpace(sqlDefinition))
+            return (false, "Stored Procedure SQL cannot be empty.");
+
+        var trimmed = sqlDefinition.TrimStart();
+        if (!Regex.IsMatch(trimmed, @"^(CREATE\s+OR\s+ALTER|CREATE|ALTER)\s+(PROC|PROCEDURE)\b", RegexOptions.IgnoreCase))
+            return (false, "SQL must start with CREATE OR ALTER PROCEDURE, CREATE PROCEDURE, or ALTER PROCEDURE.");
+
+        try
+        {
+            await ExecuteSqlBatchAsync(sqlDefinition);
+            return (true, "Stored Procedure updated in database successfully.");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
         }
     }
 }

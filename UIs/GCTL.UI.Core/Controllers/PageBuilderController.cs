@@ -85,6 +85,64 @@ public class PageBuilderController : BaseController
         return Json(list);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetTableDesign(string tableName)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var saved = await _builderService.GetSavedDesignAsync(tableName, _environment.ContentRootPath);
+        if (saved != null)
+        {
+            return Json(new { hasSavedDesign = true, design = saved });
+        }
+
+        var (primaryKey, fields) = await _builderService.GetTableSchemaAsync(tableName);
+        var sps = await _builderService.GetStoredProceduresAsync();
+        var clean = tableName.Contains('_') ? tableName[(tableName.LastIndexOf('_') + 1)..] : tableName;
+        var detectedSp = sps.FirstOrDefault(s =>
+            s.ProcedureName.Contains(clean, StringComparison.OrdinalIgnoreCase) &&
+            s.ProcedureName.Contains("Get", StringComparison.OrdinalIgnoreCase))?.FullName;
+
+        return Json(new
+        {
+            hasSavedDesign = false,
+            primaryKey,
+            fields,
+            detectedSp
+        });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> SaveDesign([FromBody] PageDefinitionDto definition)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        await _builderService.SaveDesignAsync(definition, _environment.ContentRootPath);
+        return Json(new { success = true, message = $"Design saved for {definition.TableName}." });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetStoredProcedureDefinition(string spName)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var def = await _builderService.GetStoredProcedureDefinitionAsync(spName);
+        return Json(new { definition = def });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> UpdateStoredProcedure([FromBody] SpUpdateRequestDto request)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var (success, message) = await _builderService.SaveOrUpdateStoredProcedureAsync(request.SqlDefinition);
+        return Json(new { success, message });
+    }
+
     [HttpPost]
     public async Task<IActionResult> ExecuteStoredProcedure([FromBody] SpExecuteRequestDto request)
     {
