@@ -51,6 +51,9 @@ public class PageBuilderController : BaseController
     [HttpGet]
     public async Task<IActionResult> GetTableColumns(string tableName)
     {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
         var cols = await _builderService.GetTableColumnsAsync(tableName);
         return Json(cols);
     }
@@ -141,6 +144,16 @@ public class PageBuilderController : BaseController
 
         var (success, message) = await _builderService.SaveOrUpdateStoredProcedureAsync(request.SqlDefinition);
         return Json(new { success, message });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateSpAndIndexes([FromBody] PageDefinitionDto definition)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var (success, message, spName, spSql, indexSql) = await _builderService.CreateSpAndIndexesAsync(definition, _environment.IsDevelopment());
+        return Json(new { success, message, spName, spSql, indexSql });
     }
 
     [HttpPost]

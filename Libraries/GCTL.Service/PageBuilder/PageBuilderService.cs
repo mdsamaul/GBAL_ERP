@@ -326,7 +326,9 @@ public class PageBuilderService : IPageBuilderService
         {
             Success = true,
             Message = "Page code & SQL generated successfully.",
-            SqlScript = BuildCreateTableSql(definition.TableName, pk, definition.Fields),
+            SqlScript = BuildCreateTableSql(definition.TableName, pk, definition.Fields)
+                + Environment.NewLine
+                + BuildIndexingSql(definition.TableName, pk, definition.Fields, definition.Joins),
             StoredProcedureScript = BuildStoredProcedureSql(module, definition.TableName, pk, definition.Fields, definition.Joins),
             EntityCode = BuildEntityCode(entityName, definition.Fields),
             ViewModelCode = BuildViewModelCode(module, definition.Fields, definition.Joins),
@@ -449,6 +451,62 @@ public class PageBuilderService : IPageBuilderService
         return sb.ToString();
     }
 
+    private static string BuildIndexingSql(
+        string tableName,
+        string pk,
+        List<PageFieldDto> fields,
+        List<PageJoinDto> joins)
+    {
+        var sb = new StringBuilder();
+        var emitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void AddIndex(string tbl, string col, string? includeCol = null)
+        {
+            if (!IsValidIdentifier(tbl) || !IsValidIdentifier(col)) return;
+            if (string.Equals(tbl, tableName, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(col, pk, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var ixName = $"IX_{tbl}_{col}";
+            if (ixName.Length > 120) ixName = ixName[..120];
+            if (!emitted.Add($"{tbl}.{col}")) return;
+
+            var includeClause = (!string.IsNullOrWhiteSpace(includeCol) &&
+                                 IsValidIdentifier(includeCol) &&
+                                 !string.Equals(includeCol, col, StringComparison.OrdinalIgnoreCase))
+                ? $" INCLUDE ([{includeCol}])"
+                : string.Empty;
+
+            sb.AppendLine($"IF EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = N'{tbl}' AND COLUMN_NAME = N'{col}')");
+            sb.AppendLine($"   AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'{ixName}' AND object_id = OBJECT_ID(N'[dbo].[{tbl}]'))");
+            sb.AppendLine("BEGIN");
+            sb.AppendLine($"    CREATE NONCLUSTERED INDEX [{ixName}] ON [dbo].[{tbl}] ([{col}] ASC){includeClause};");
+            sb.AppendLine("END");
+        }
+
+        // Index Join columns on both local/source table and foreign table (with covering INCLUDE)
+        foreach (var j in joins)
+        {
+            var srcTable = tableName;
+            if (!string.IsNullOrWhiteSpace(j.SourceAlias) && !string.Equals(j.SourceAlias, "t", StringComparison.OrdinalIgnoreCase))
+            {
+                var parentJoin = joins.FirstOrDefault(x => string.Equals(x.Alias, j.SourceAlias, StringComparison.OrdinalIgnoreCase));
+                if (parentJoin != null) srcTable = parentJoin.JoinTable;
+            }
+            AddIndex(srcTable, j.LocalColumn);
+            AddIndex(j.JoinTable, j.ForeignColumn, j.SelectColumn);
+        }
+
+        // Index Searchable columns (skip nvarchar(max) which cannot be key-indexed)
+        foreach (var f in fields.Where(x => x.IsSearchable))
+        {
+            if (f.SqlType.Equals("nvarchar(max)", StringComparison.OrdinalIgnoreCase)) continue;
+            AddIndex(tableName, f.ColumnName);
+        }
+
+        return sb.ToString();
+    }
+
     private static string BuildStoredProcedureSql(
         string module,
         string tableName,
@@ -481,8 +539,14 @@ public class PageBuilderService : IPageBuilderService
         sb.AppendLine($"    FROM [dbo].[{tableName}] t");
         foreach (var j in joins)
         {
-            var jt = string.Equals(j.JoinType, "INNER JOIN", StringComparison.OrdinalIgnoreCase) ? "INNER JOIN" : "LEFT JOIN";
-            sb.AppendLine($"    {jt} [dbo].[{j.JoinTable}] {j.Alias} ON t.[{j.LocalColumn}] = {j.Alias}.[{j.ForeignColumn}]");
+            var jt = j.JoinType?.ToUpperInvariant() switch
+            {
+                "INNER JOIN" => "INNER JOIN",
+                "RIGHT JOIN" => "RIGHT JOIN",
+                _ => "LEFT JOIN"
+            };
+            var srcAlias = IsValidIdentifier(j.SourceAlias) ? j.SourceAlias.Trim() : "t";
+            sb.AppendLine($"    {jt} [dbo].[{j.JoinTable}] {j.Alias} ON {srcAlias}.[{j.LocalColumn}] = {j.Alias}.[{j.ForeignColumn}]");
         }
 
         var searchable = fields.Where(f => f.IsSearchable).ToList();
@@ -1131,6 +1195,50 @@ public class {module}Controller : BaseController
         catch (Exception ex)
         {
             return (false, ex.Message);
+        }
+    }
+
+    public async Task<(bool Success, string Message, string SpName, string SpSql, string IndexSql)> CreateSpAndIndexesAsync(
+        PageDefinitionDto definition,
+        bool allowWriteAndSql)
+    {
+        if (!allowWriteAndSql)
+            return (false, "Executing SQL is only permitted in Development environment.", string.Empty, string.Empty, string.Empty);
+
+        if (!IsValidIdentifier(definition.ModuleName) || !IsValidIdentifier(definition.TableName))
+            return (false, "Module Name and Table Name must be valid SQL identifiers.", string.Empty, string.Empty, string.Empty);
+
+        var pk = string.IsNullOrWhiteSpace(definition.PrimaryKeyColumn) ? "AutoId" : definition.PrimaryKeyColumn.Trim();
+        if (!IsValidIdentifier(pk))
+            return (false, "Primary Key Column must be a valid SQL identifier.", string.Empty, string.Empty, string.Empty);
+
+        foreach (var j in definition.Joins)
+        {
+            if (!IsValidIdentifier(j.JoinTable) || !IsValidIdentifier(j.Alias) ||
+                !IsValidIdentifier(j.LocalColumn) || !IsValidIdentifier(j.ForeignColumn) ||
+                !IsValidIdentifier(j.SelectColumn) || !IsValidIdentifier(j.SelectAlias))
+            {
+                return (false, "All Join table, alias, and column names must be valid.", string.Empty, string.Empty, string.Empty);
+            }
+        }
+
+        var module = definition.ModuleName.Trim();
+        var spName = $"dbo.usp_{module}_GetPaginated";
+        var spSql = BuildStoredProcedureSql(module, definition.TableName.Trim(), pk, definition.Fields, definition.Joins);
+        var indexSql = BuildIndexingSql(definition.TableName.Trim(), pk, definition.Fields, definition.Joins);
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(indexSql))
+                await ExecuteSqlBatchAsync(indexSql);
+
+            await ExecuteSqlBatchAsync(spSql);
+
+            return (true, $"Stored Procedure [{spName}] and SQL Indexes created/updated successfully.", spName, spSql, indexSql);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message, spName, spSql, indexSql);
         }
     }
 }

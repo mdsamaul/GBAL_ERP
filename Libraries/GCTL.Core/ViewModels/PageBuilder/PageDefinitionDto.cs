@@ -86,7 +86,8 @@ public class SpExecuteResultDto
 
 public class PageJoinDto
 {
-    public string JoinType { get; set; } = "LEFT JOIN"; // LEFT JOIN, INNER JOIN
+    public string JoinType { get; set; } = "LEFT JOIN"; // LEFT JOIN, INNER JOIN, RIGHT JOIN
+    public string SourceAlias { get; set; } = "t"; // t (main table) or j1, j2...
     public string JoinTable { get; set; } = string.Empty;
     public string Alias { get; set; } = string.Empty;
     public string LocalColumn { get; set; } = string.Empty;

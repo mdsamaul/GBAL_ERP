@@ -255,19 +255,31 @@
     <!-- Table Joins -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
-            <h6 class="mb-0 fw-bold">3. Table Joins (for Stored Procedure &amp; Grid)</h6>
-            <button type="button" id="btnAddJoin" class="btn btn-outline-primary btn-sm">
-                <i class="fas fa-link me-1"></i> Add Join
-            </button>
+            <div>
+                <h6 class="mb-0 fw-bold">3. Table Joins (Dropdown Builder + Auto SP &amp; Indexing)</h6>
+                <small class="text-muted">ড্রপডাউন থেকে টেবিল ও কলাম সিলেক্ট করে Join তৈরি করুন, তারপর এক ক্লিকে Stored Procedure ও SQL Index তৈরি করুন</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="btnAddJoin" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-link me-1"></i> Add Join
+                </button>
+                @if (isDev)
+                {
+                    <button type="button" id="btnCreateSpAndIndexes" class="btn btn-success btn-sm">
+                        <i class="fas fa-bolt me-1"></i> Auto-Create SP &amp; Indexes
+                    </button>
+                }
+            </div>
         </div>
         <div class="card-body table-responsive p-2">
-            <table class="table table-sm table-bordered align-middle mb-0" id="joinsTable">
+            <table class="table table-sm table-bordered align-middle mb-2" id="joinsTable">
                 <thead class="table-light">
                     <tr>
-                        <th>Join Type</th>
-                        <th>Join Table</th>
-                        <th>Alias</th>
+                        <th style="width:120px;">Join Type</th>
+                        <th style="width:145px;">From Table</th>
                         <th>Local Column</th>
+                        <th>Join Table</th>
+                        <th style="width:70px;">Alias</th>
                         <th>Foreign Column</th>
                         <th>Select Column</th>
                         <th>Display Alias</th>
@@ -276,6 +288,7 @@
                 </thead>
                 <tbody></tbody>
             </table>
+            <pre id="joinSqlPreview" class="bg-light border rounded p-2 small mb-0 text-secondary" style="display:none;"></pre>
         </div>
     </div>
 
@@ -368,6 +381,9 @@
 </div>
 
 @section Scripts {
+    <script>
+        window.pbAllTables = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tableInfos.Select(t => t.TableName).ToList()));
+    </script>
     <script src="~/lib/jquery-ui/dist/jquery-ui.min.js" asp-append-version="true"></script>
     <script src="~/js/pages/PageBuilder.js" asp-append-version="true"></script>
 }

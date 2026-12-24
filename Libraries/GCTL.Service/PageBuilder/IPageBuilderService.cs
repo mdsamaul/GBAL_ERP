@@ -17,4 +17,5 @@ public interface IPageBuilderService
     Task SaveDesignAsync(PageDefinitionDto definition, string contentRootPath);
     Task<string> GetStoredProcedureDefinitionAsync(string spName);
     Task<(bool Success, string Message)> SaveOrUpdateStoredProcedureAsync(string sqlDefinition);
+    Task<(bool Success, string Message, string SpName, string SpSql, string IndexSql)> CreateSpAndIndexesAsync(PageDefinitionDto definition, bool allowWriteAndSql);
 }
