@@ -66,6 +66,17 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IholidayListService, HolidayListService>();
         services.AddScoped<IEmailService, EmailService>();
+
+        // Auto-register module and PageBuilder-generated services (e.g., IBrandService -> BrandService)
+        var serviceAssembly = typeof(PageBuilderService).Assembly;
+        foreach (var implType in serviceAssembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && t.Name.EndsWith("Service", StringComparison.Ordinal)))
+        {
+            var iface = implType.GetInterface("I" + implType.Name);
+            if (iface != null && !services.Any(d => d.ServiceType == iface))
+            {
+                services.AddScoped(iface, implType);
+            }
+        }
     }
 
     public static void ReadConfiguration(this IServiceCollection services, IConfiguration configuration)
