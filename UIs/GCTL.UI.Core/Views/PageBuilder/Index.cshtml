@@ -1,0 +1,572 @@
+@using GCTL.Core.ViewModels.PageBuilder
+@model PageDefinitionDto
+@{
+    ViewData["Title"] = "Page Builder";
+    var tableInfos = ViewBag.TableInfos as List<PageTableInfoDto> ?? new List<PageTableInfoDto>();
+    var storedProcedures = ViewBag.StoredProcedures as List<SpInfoDto> ?? new List<SpInfoDto>();
+    var isDev = (bool)(ViewBag.IsDevelopment ?? false);
+}
+
+<style>
+    .pb-designer-canvas {
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: .5rem;
+        padding: 1rem;
+        min-height: 160px;
+    }
+    .pb-field-card {
+        position: relative;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: .45rem;
+        padding: .55rem .75rem .7rem .75rem;
+        transition: box-shadow .15s ease, border-color .15s ease;
+        user-select: none;
+    }
+    .pb-field-card:hover {
+        border-color: #3b82f6;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, .12);
+    }
+    .pb-field-card.is-resizing {
+        border-color: #2563eb;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, .2);
+        z-index: 10;
+    }
+    .pb-dim-badge {
+        font-size: .68rem;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 1px 6px;
+        border-radius: 4px;
+    }
+    .pb-resize-right {
+        position: absolute;
+        top: 6px;
+        right: 0;
+        width: 8px;
+        bottom: 12px;
+        cursor: ew-resize;
+        border-radius: 0 4px 4px 0;
+    }
+    .pb-resize-right:hover {
+        background: rgba(59, 130, 246, .25);
+    }
+    .pb-resize-bottom {
+        position: absolute;
+        left: 6px;
+        right: 12px;
+        bottom: 0;
+        height: 8px;
+        cursor: ns-resize;
+        border-radius: 0 0 4px 4px;
+    }
+    .pb-resize-bottom:hover {
+        background: rgba(59, 130, 246, .25);
+    }
+    .pb-resize-corner {
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        width: 12px;
+        height: 12px;
+        cursor: nwse-resize;
+        background: linear-gradient(135deg, transparent 50%, #94a3b8 50%);
+        border-radius: 0 0 4px 0;
+    }
+    .pb-resize-corner:hover {
+        background: linear-gradient(135deg, transparent 50%, #2563eb 50%);
+    }
+    .pb-grid-toolbar .custom-dd-wrapper {
+        width: auto !important;
+        min-width: 92px;
+        display: inline-block !important;
+    }
+    .pb-grid-toolbar .pb-dd-pos .custom-dd-wrapper {
+        min-width: 145px;
+    }
+    .pb-builder-table th {
+        white-space: nowrap;
+        font-size: .76rem;
+        vertical-align: middle;
+    }
+    .pb-builder-table td {
+        vertical-align: middle;
+    }
+    .pb-builder-table .f-col,
+    .pb-builder-table .f-lbl,
+    .pb-builder-table .c-name,
+    .pb-builder-table .c-lbl {
+        min-width: 120px;
+    }
+    .pb-builder-table .f-colw {
+        min-width: 56px;
+        text-align: center;
+    }
+    .pb-builder-table .f-height {
+        min-width: 64px;
+        text-align: center;
+    }
+    .pb-builder-table .f-lookup {
+        min-width: 130px;
+    }
+    .pb-builder-table .f-quick {
+        min-width: 105px;
+    }
+    .pb-builder-table .c-sql,
+    .pb-builder-table .c-linq {
+        min-width: 210px;
+    }
+    .pb-builder-table .j-alias {
+        min-width: 60px;
+    }
+    .pb-builder-table .j-selalias {
+        min-width: 115px;
+    }
+    .pb-builder-table .custom-dd-wrapper {
+        min-width: 90px;
+        font-size: .8rem;
+    }
+    .pb-builder-table td:nth-child(3) .custom-dd-wrapper,
+    .pb-builder-table td:nth-child(4) .custom-dd-wrapper {
+        min-width: 130px;
+    }
+</style>
+
+<div class="container-fluid py-2">
+    @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_Toolbars", new GCTL.UI.Core.ViewModels.ToobarModel
+    {
+        Title = "Dynamic Page Builder",
+        ShowSave = true,
+        ShowClear = true,
+        ShowDelete = false,
+        ShowPrint = false,
+        SaveBtnClass = "js-pagebuilder-save",
+        ClearBtnClass = "js-pagebuilder-clear"
+    })
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+                <h5 class="mb-0 fw-bold text-primary"><i class="fas fa-magic me-2"></i>Dynamic Page Builder</h5>
+                <small class="text-muted">SQL টেবিল সিলেক্ট বা তৈরি, মাউস ড্র্যাগ দিয়ে ফিল্ড ডিজাইন, জয়েন, Stored Procedure এক্সিকিউট ও মেনু তৈরি করুন</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="btnSaveDesignDraft" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-save me-1"></i> Save Design
+                </button>
+                <button type="button" id="btnPreviewGenerate" class="btn btn-primary btn-sm">
+                    <i class="fas fa-code me-1"></i> Preview Code &amp; SQL
+                </button>
+                @if (isDev)
+                {
+                    <button type="button" id="btnGenerateAndApply" class="btn btn-success btn-sm">
+                        <i class="fas fa-bolt me-1"></i> Update &amp; Publish
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label class="form-label small fw-semibold mb-1">SQL Table Name (Database Tables)</label>
+                        <button type="button" id="btnToggleNewTable" class="btn btn-link btn-sm p-0 text-decoration-none" title="Create brand new SQL table">
+                            <i class="fas fa-plus-circle"></i> New Table
+                        </button>
+                    </div>
+                    <div id="existingTableSelectWrap">
+                        <select id="TableNameSelect" class="form-select form-select-sm custom-select-single" data-placeholder="-- Select DB Table --">
+                            <option value="">-- Select DB Table --</option>
+                            @foreach (var t in tableInfos)
+                            {
+                                var statusText = t.HasScreen
+                                    ? $"[Has Screen: {t.ScreenName}]"
+                                    : "[No Screen]";
+                                <option value="@t.TableName" data-has-screen="@(t.HasScreen ? "true" : "false")" data-screen="@t.ScreenName">
+                                    @t.TableName (@t.ColumnCount cols) — @statusText
+                                </option>
+                            }
+                        </select>
+                        <div id="tableScreenStatusBadge" class="mt-1 small"></div>
+                    </div>
+                    <div id="newTableInputWrap" class="input-group input-group-sm" style="display:none;">
+                        <input type="text" id="TableName" class="form-control form-control-sm" placeholder="e.g. Inv_Def_Brand" value="Inv_Def_Brand" />
+                        <button type="button" id="btnLoadTableSchema" class="btn btn-outline-secondary" title="Load columns from DB table">
+                            <i class="fas fa-sync-alt"></i> Load
+                        </button>
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Module Name (Controller)</label>
+                    <input type="text" id="ModuleName" class="form-control form-control-sm" placeholder="e.g. Brand" value="Brand" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Page Title</label>
+                    <input type="text" id="PageTitle" class="form-control form-control-sm" placeholder="e.g. Brand Setup" value="Brand Setup" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Primary Key Column</label>
+                    <input type="text" id="PrimaryKeyColumn" class="form-control form-control-sm" value="AutoId" />
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Parent Menu</label>
+                    <select id="MenuParentId" class="form-select form-select-sm custom-select-single" asp-items="@ViewBag.ParentMenus as SelectList"></select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Menu Title</label>
+                    <input type="text" id="MenuTitle" class="form-control form-control-sm" value="Brand Setup" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Menu Icon (FontAwesome)</label>
+                    <input type="text" id="MenuIcon" class="form-control form-control-sm" value="fas fa-tags" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Query Mode (Grid &amp; Join)</label>
+                    <select id="QueryMode" class="form-select form-select-sm custom-select-single" data-placeholder="Select Query Mode">
+                        <option value="SP" selected>Stored Procedure (Dapper SP)</option>
+                        <option value="LINQ">LINQ Join (EF Core)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Linked Stored Procedure</label>
+                    <input type="text" id="LinkedSpName" class="form-control form-control-sm" placeholder="e.g. dbo.usp_Brand_GetPaginated" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check">
+                        <input type="checkbox" id="CreateMenu" class="form-check-input" checked />
+                        <label class="form-check-label small fw-semibold" for="CreateMenu">Add to Core_MenuTab</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Fields & Grid Columns -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <h6 class="mb-0 fw-bold">1. Fields &amp; Grid Columns</h6>
+            <div class="d-flex gap-2">
+                @if (isDev)
+                {
+                    <button type="button" id="btnAlterTableInDb" class="btn btn-outline-warning btn-sm" title="Add/Alter columns in existing SQL Table">
+                        <i class="fas fa-tools me-1"></i> Alter Table in DB
+                    </button>
+                }
+                <button type="button" id="btnAddField" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Field
+                </button>
+            </div>
+        </div>
+        <div class="card-body table-responsive p-2">
+            <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="fieldsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Column Name</th>
+                        <th>Label</th>
+                        <th>SQL Type</th>
+                        <th>Input Control</th>
+                        <th style="width:70px;">Col (1-12)</th>
+                        <th style="width:78px;">Height (px)</th>
+                        <th>Lookup URL (10/page)</th>
+                        <th>Quick-Add URL (+)</th>
+                        <th class="text-center" title="Show + icon next to dropdown">+ Icon</th>
+                        <th class="text-center">ReadOnly</th>
+                        <th class="text-center">Hide</th>
+                        <th class="text-center">Req</th>
+                        <th class="text-center">Grid</th>
+                        <th style="width:74px;">Head Align</th>
+                        <th style="width:74px;">Body Align</th>
+                        <th class="text-center" title="Clickable Edit Link">Link</th>
+                        <th class="text-center">Search</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Live Visual Form Designer (Mouse Drag Resize Width & Height) -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-arrows-alt me-1 text-primary"></i>2. Live Visual Form Designer (Mouse Drag Width &amp; Height)</h6>
+                <small class="text-muted">ফিল্ডের ডান পাশ টেনে Width (col-md-1..12) এবং নিচের/কোণার হ্যান্ডেল টেনে Height (px) অ্যাডজাস্ট করুন</small>
+            </div>
+            <button type="button" id="btnRefreshCanvas" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-sync me-1"></i> Refresh Preview
+            </button>
+        </div>
+        <div class="card-body p-2">
+            <div id="visualFormCanvas" class="pb-designer-canvas mb-3">
+                <div class="row g-2" id="visualFormRow"></div>
+            </div>
+            <div class="border rounded p-2 bg-white">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+                    <span class="small fw-bold text-secondary"><i class="fas fa-table me-1"></i>Live Grid Designer &amp; Preview</span>
+                    <div class="d-flex flex-wrap align-items-center gap-2 small pb-grid-toolbar">
+                        <label class="mb-0 fw-semibold">Position:</label>
+                        <div class="pb-dd-pos">
+                            <select id="GridPosition" class="form-select form-select-sm custom-select-single" data-placeholder="Position">
+                                <option value="Right" selected>Right Side (5 / 7)</option>
+                                <option value="Bottom">Bottom (Full Width)</option>
+                            </select>
+                        </div>
+                        <label class="mb-0 fw-semibold">Head Align:</label>
+                        <div>
+                            <select id="GridHeaderAlign" class="form-select form-select-sm custom-select-single" data-placeholder="Head Align">
+                                <option value="left" selected>Left</option>
+                                <option value="center">Center</option>
+                                <option value="right">Right</option>
+                            </select>
+                        </div>
+                        <label class="mb-0 fw-semibold">Body Align:</label>
+                        <div>
+                            <select id="GridBodyAlign" class="form-select form-select-sm custom-select-single" data-placeholder="Body Align">
+                                <option value="left" selected>Left</option>
+                                <option value="center">Center</option>
+                                <option value="right">Right</option>
+                            </select>
+                        </div>
+                        <div class="form-check form-check-inline mb-0">
+                            <input type="checkbox" id="GridHeaderBold" class="form-check-input" checked />
+                            <label class="form-check-label fw-bold" for="GridHeaderBold">B</label>
+                        </div>
+                        <div class="form-check form-check-inline mb-0">
+                            <input type="checkbox" id="GridHeaderItalic" class="form-check-input" />
+                            <label class="form-check-label fst-italic" for="GridHeaderItalic">I</label>
+                        </div>
+                        <label class="mb-0 fw-semibold">Text:</label>
+                        <input type="color" id="GridHeaderTextColor" class="form-control form-control-color form-control-sm" value="#0f172a" title="Header Text Color" />
+                        <label class="mb-0 fw-semibold">Bg:</label>
+                        <select id="GridHeaderBgType" class="form-select form-select-sm w-auto custom-select-single" data-placeholder="Bg Type">
+                            <option value="Solid" selected>Solid</option>
+                            <option value="Gradient">Gradient</option>
+                        </select>
+                        <input type="color" id="GridHeaderBgColor" class="form-control form-control-color form-control-sm" value="#f8fafc" title="Background / Gradient Start Color" />
+                        <input type="color" id="GridHeaderGradientEnd" class="form-control form-control-color form-control-sm" value="#dbeafe" title="Gradient End Color" style="display:none;" />
+                        <span class="badge bg-light text-dark border" id="gridQueryModeBadge">Mode: Stored Procedure</span>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
+                    <div>Show <select class="form-select form-select-sm d-inline-block w-auto"><option>10</option></select> entries</div>
+                    <div>Search: <input type="text" class="form-control form-control-sm d-inline-block w-auto" readonly placeholder="Search..." /></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-1" id="visualGridPreviewTable">
+                        <thead class="table-light"></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center small text-muted">
+                    <span>Showing 1 to 1 of 1 entries (Newest first)</span>
+                    <span>Previous | <strong>1</strong> | Next</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table Joins -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+                <h6 class="mb-0 fw-bold">3. Table Joins (Dropdown Builder + Auto SP &amp; Indexing)</h6>
+                <small class="text-muted">ড্রপডাউন থেকে টেবিল ও কলাম সিলেক্ট করে Join তৈরি করুন, তারপর এক ক্লিকে Stored Procedure ও SQL Index তৈরি করুন</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="btnAddJoin" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-link me-1"></i> Add Join
+                </button>
+                @if (isDev)
+                {
+                    <button type="button" id="btnCreateSpAndIndexes" class="btn btn-success btn-sm">
+                        <i class="fas fa-bolt me-1"></i> Auto-Create SP &amp; Indexes
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="card-body table-responsive p-2">
+            <table class="table table-sm table-bordered align-middle mb-2 pb-builder-table" id="joinsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:120px;">Join Type</th>
+                        <th style="width:145px;">From Table</th>
+                        <th>Local Column</th>
+                        <th>Join Table</th>
+                        <th style="width:70px;">Alias</th>
+                        <th>Foreign Column</th>
+                        <th style="min-width:190px;">Select Columns (Multi)</th>
+                        <th>Display Alias</th>
+                        <th class="text-center">Grid</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <pre id="joinSqlPreview" class="bg-light border rounded p-2 small mb-0 text-secondary" style="display:none;"></pre>
+        </div>
+    </div>
+
+    <!-- Calculated & Combined Columns -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-calculator me-1 text-info"></i>3B. Calculated &amp; Combined Columns (Grid + SP / LINQ)</h6>
+                <small class="text-muted">দুই বা ততোধিক কলাম যোগ/বিয়োগ/গুণ/ভাগ বা একসাথে Combine করে নতুন কলাম হিসেবে গ্রিডে দেখান</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 pb-grid-toolbar">
+                <div style="min-width:140px;">
+                    <select id="calcCol1" class="form-select form-select-sm custom-select-single" data-placeholder="Column 1"></select>
+                </div>
+                <div style="min-width:130px;">
+                    <select id="calcOp" class="form-select form-select-sm custom-select-single" data-placeholder="Operation">
+                        <option value="CONCAT">Combine (A + ' ' + B)</option>
+                        <option value="+">Add (A + B)</option>
+                        <option value="-">Subtract (A - B)</option>
+                        <option value="*">Multiply (A * B)</option>
+                        <option value="/">Divide (A / B)</option>
+                    </select>
+                </div>
+                <div style="min-width:140px;">
+                    <select id="calcCol2" class="form-select form-select-sm custom-select-single" data-placeholder="Column 2"></select>
+                </div>
+                <button type="button" id="btnQuickAddCalc" class="btn btn-outline-info btn-sm">
+                    <i class="fas fa-plus me-1"></i> Build &amp; Add
+                </button>
+                <button type="button" id="btnAddComputedCol" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-code me-1"></i> Custom Formula
+                </button>
+            </div>
+        </div>
+        <div class="card-body table-responsive p-2">
+            <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="computedColsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Alias (ColumnName)</th>
+                        <th>Grid Label</th>
+                        <th style="width:130px;">Data Type</th>
+                        <th>SQL Expression (e.g. ISNULL(t.[Qty],0)*ISNULL(t.[Price],0))</th>
+                        <th>LINQ Expression (optional)</th>
+                        <th class="text-center">Grid</th>
+                        <th style="width:85px;">Head</th>
+                        <th style="width:85px;">Body</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Stored Procedure Runner -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-database me-1 text-success"></i>4. Stored Procedure Runner (Execute SP)</h6>
+                <small class="text-muted">ডাটাবেজের যেকোনো Stored Procedure সিলেক্ট করে প্যারামিটার দিয়ে টেস্ট/এক্সিকিউট করুন</small>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Stored Procedure</label>
+                    <select id="SpSelect" class="form-select form-select-sm custom-select-single" data-placeholder="-- Select Stored Procedure --">
+                        <option value="">-- Select Stored Procedure --</option>
+                        @foreach (var sp in storedProcedures)
+                        {
+                            <option value="@sp.FullName">@sp.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Or Type SP Name</label>
+                    <input type="text" id="SpCustomName" class="form-control form-control-sm" placeholder="e.g. dbo.usp_Brand_GetPaginated" />
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="button" id="btnLoadSpParams" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-sliders-h me-1"></i> Load Params &amp; SQL
+                    </button>
+                    <button type="button" id="btnUpdateSpInDb" class="btn btn-warning btn-sm">
+                        <i class="fas fa-save me-1"></i> Update SP
+                    </button>
+                    <button type="button" id="btnExecuteSp" class="btn btn-success btn-sm">
+                        <i class="fas fa-play me-1"></i> Execute SP
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-2" id="spSqlEditorWrap" style="display:none;">
+                <label class="form-label small fw-semibold mb-1">Stored Procedure SQL (Edit &amp; Click "Update SP" to apply in DB)</label>
+                <textarea id="spSqlEditor" class="form-control form-control-sm font-monospace" rows="7" placeholder="CREATE OR ALTER PROCEDURE ..."></textarea>
+            </div>
+
+            <div id="spParamsContainer" class="row g-2 mb-3"></div>
+            <div id="spExecuteStatus" class="small mb-2"></div>
+            <div class="table-responsive" id="spResultWrap" style="display:none; max-height: 360px; overflow: auto;">
+                <table class="table table-sm table-bordered table-striped mb-0" id="spResultTable">
+                    <thead class="table-light"></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generated Output Preview -->
+    <div class="card shadow-sm border-0" id="outputCard" style="display:none;">
+        <div class="card-header bg-white py-2">
+            <ul class="nav nav-tabs card-header-tabs" id="codeTabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabSql" type="button">SQL &amp; SP</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDto" type="button">Entity &amp; DTO</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabService" type="button">Interface &amp; Service</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabCtrl" type="button">Controller</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabView" type="button">Views &amp; JS</button></li>
+            </ul>
+        </div>
+        <div class="card-body tab-content">
+            <div class="tab-pane fade show active" id="tabSql">
+                <pre id="outSql" class="bg-light p-2 rounded small"></pre>
+                <pre id="outSp" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabDto">
+                <pre id="outEntity" class="bg-light p-2 rounded small"></pre>
+                <pre id="outVm" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabService">
+                <pre id="outIface" class="bg-light p-2 rounded small"></pre>
+                <pre id="outSvc" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabCtrl">
+                <pre id="outCtrl" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabView">
+                <pre id="outViews" class="bg-light p-2 rounded small"></pre>
+                <pre id="outJs" class="bg-light p-2 rounded small"></pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        @await Html.PartialAsync("_Toolbars", new GCTL.UI.Core.ViewModels.ToobarModel
+        {
+            IsPlain = true,
+            ShowSave = true,
+            ShowClear = true,
+            ShowDelete = false,
+            ShowPrint = false,
+            SaveBtnClass = "js-pagebuilder-save",
+            ClearBtnClass = "js-pagebuilder-clear"
+        })
+    </div>
+    <partial name="_BottomNavigation" />
+</div>
+
+@section Scripts {
+    <script>
+        window.pbAllTables = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tableInfos.Select(t => t.TableName).ToList()));
+    </script>
+    <script src="~/lib/jquery-ui/dist/jquery-ui.min.js" asp-append-version="true"></script>
+    <script src="~/js/pages/PageBuilder.js" asp-append-version="true"></script>
+}

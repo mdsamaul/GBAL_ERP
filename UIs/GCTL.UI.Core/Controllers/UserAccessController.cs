@@ -232,7 +232,8 @@ namespace GCTL.UI.Core.Controllers
                     model.EmployeeId = result.EmployeeId;
                     var userRole = User.FindFirst(ClaimTypes.Role)?.Value ?? LoginInfo?.Role.ToString();
                     bool isAdminUser = User.Identity?.IsAuthenticated == true &&
-                                       (string.Equals(userRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+                                       (string.Equals(userRole, "Super Admin", StringComparison.OrdinalIgnoreCase) ||
+                                        string.Equals(userRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
                                         string.Equals(userRole, "Admin", StringComparison.OrdinalIgnoreCase) ||
                                         (LoginInfo != null && LoginInfo.Role == DefaultRoles.Admin) ||
                                         string.Equals(LoginInfo?.Username, "admin", StringComparison.OrdinalIgnoreCase) ||

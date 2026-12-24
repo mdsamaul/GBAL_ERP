@@ -1,8 +1,10 @@
-﻿@model GCTL.Core.ViewModels.Companies.CompanySetupViewModel
+@model GCTL.Core.ViewModels.Companies.CompanySetupViewModel
 @using GCTL.UI.Core.ViewModels
 
 <div id="loadingIndicator" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-80%, -80%); z-index: 9999;">
-    <img src="~/images/Spinner.gif" alt="Loading..." style="width: 80px; height: 80px;" />
+    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+        <span class="visually-hidden">Loading...</span>
+    </div>
 </div>
 
 <div style="padding-top: 10px;">
