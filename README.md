@@ -9,16 +9,13 @@ assets, or workflows.
 ## Structure
 
 ```text
-src/
+Libraries/
   GCTL.Core                         Shared results and validation-safe primitives
   GCTL.Service                      Application services and registrations
   GCTL.Data                         EF Core SQL Server persistence foundation
+UIs/
+  GCTL.UI.Core                      ASP.NET Core MVC starter
   GCTL.Api                          ASP.NET Core Web API
-  GCTL.Web                          ASP.NET Core MVC starter
-tests/
-  GCTL.Core.Tests
-  GCTL.Service.Tests
-  GCTL.IntegrationTests
 ```
 
 Project directories, project files, assembly names, and namespaces use the
@@ -59,7 +56,7 @@ until an operation requires persistence. Identity schema migrations are
 included. Apply pending migrations before deploying the MVC app:
 
 ```powershell
-dotnet ef database update --project src\GCTL.Data\GCTL.Data.csproj --startup-project src\GCTL.Web\GCTL.Web.csproj
+dotnet ef database update --project Libraries\GCTL.Data\GCTL.Data.csproj --startup-project UIs\GCTL.UI.Core\GCTL.UI.Core.csproj
 ```
 
 When changing the data model, create a new migration with
@@ -92,8 +89,8 @@ Change the shared navigation and add application-specific pages as needed.
 
 ```powershell
 dotnet restore GoodBagsAndAccessories.sln
-dotnet run --project src\GCTL.Api\GCTL.Api.csproj
-dotnet run --project src\GCTL.Web\GCTL.Web.csproj
+dotnet run --project UIs\GCTL.Api\GCTL.Api.csproj
+dotnet run --project UIs\GCTL.UI.Core\GCTL.UI.Core.csproj
 ```
 
 The API exposes `/health` and a development-only OpenAPI document at

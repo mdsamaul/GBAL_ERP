@@ -13,6 +13,9 @@
 appsettings.*.local.json
 *.secrets.json
 
+## Reference folder
+GCTL.Framework-dev/
+
 ## User data
 *.db
 *.db-shm

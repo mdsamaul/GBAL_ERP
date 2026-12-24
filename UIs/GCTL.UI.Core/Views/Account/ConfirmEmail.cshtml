@@ -1,0 +1,43 @@
+@model GCTL.UI.Core.Models.ConfirmEmailInputModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Confirm email";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@ViewData["Title"] - GCTL ERP</title>
+    <link rel="stylesheet" href="~/css/auth-login.css" asp-append-version="true" />
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-panel" aria-label="Confirm email address">
+            <div class="panel-top">
+                <span class="panel-brand">GCTL ERP</span>
+                <a class="back-to-login" asp-action="Login">Back to sign in</a>
+            </div>
+            <div class="panel-heading">
+                <p class="eyebrow">ACCOUNT CONFIRMATION</p>
+                <h1>Confirm your email</h1>
+                <p class="panel-subtitle">Submit this form to confirm the email address for your account.</p>
+            </div>
+            <form asp-action="ConfirmEmail" method="post" class="login-form">
+                <div asp-validation-summary="ModelOnly" class="login-validation-summary" role="alert"></div>
+                <input asp-for="UserId" type="hidden" />
+                <input asp-for="Token" type="hidden" />
+                @if (string.IsNullOrWhiteSpace(Model.UserId) || string.IsNullOrWhiteSpace(Model.Token))
+                {
+                    <p class="login-validation-summary" role="alert">This confirmation link is incomplete or expired. Request a new one.</p>
+                }
+                <button class="login-submit" type="submit" disabled="@(string.IsNullOrWhiteSpace(Model.UserId) || string.IsNullOrWhiteSpace(Model.Token))">
+                    <span>Confirm email address</span>
+                </button>
+                <a class="setup-link" asp-action="ResendConfirmation">Request a new confirmation email</a>
+            </form>
+        </section>
+    </main>
+</body>
+</html>
