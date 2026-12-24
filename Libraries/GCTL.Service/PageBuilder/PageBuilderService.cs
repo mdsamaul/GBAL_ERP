@@ -1,16 +1,16 @@
-using System.Data;
+﻿using System.Data;
 using System.Text;
 using System.Text.RegularExpressions;
-using GCTL.Core.ViewModels.MasterPageBuilder;
+using GCTL.Core.ViewModels.PageBuilder;
 using GCTL.Data.Context;
 using GCTL.Data.DapperContext;
 using GCTL.Data.Models;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
-namespace GCTL.Service.MasterPageBuilder;
+namespace GCTL.Service.PageBuilder;
 
-public class MasterPageBuilderService : IMasterPageBuilderService
+public class PageBuilderService : IPageBuilderService
 {
     private static readonly Regex SafeIdentifier = new(@"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled);
     private static readonly HashSet<string> AllowedSqlTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -22,7 +22,7 @@ public class MasterPageBuilderService : IMasterPageBuilderService
     private readonly DapperContext _dapperContext;
     private readonly GctlHrmContext _context;
 
-    public MasterPageBuilderService(DapperContext dapperContext, GctlHrmContext context)
+    public PageBuilderService(DapperContext dapperContext, GctlHrmContext context)
     {
         _dapperContext = dapperContext;
         _context = context;
@@ -85,8 +85,8 @@ public class MasterPageBuilderService : IMasterPageBuilderService
             .ToList();
     }
 
-    public async Task<MasterPageGenerateResultDto> GenerateAsync(
-        MasterPageDefinitionDto definition,
+    public async Task<PageGenerateResultDto> GenerateAsync(
+        PageDefinitionDto definition,
         string contentRootPath,
         bool allowWriteAndSql)
     {
@@ -101,7 +101,7 @@ public class MasterPageBuilderService : IMasterPageBuilderService
             return Fail("Primary Key Column must be a valid SQL identifier.");
 
         if (definition.Fields.Count == 0)
-            return Fail("Add at least one field to generate the Master Page.");
+            return Fail("Add at least one field to generate the Page.");
 
         foreach (var field in definition.Fields)
         {
@@ -126,10 +126,10 @@ public class MasterPageBuilderService : IMasterPageBuilderService
         var pageTitle = string.IsNullOrWhiteSpace(definition.PageTitle) ? module : definition.PageTitle.Trim();
         var entityName = ToPascalCase(definition.TableName);
 
-        var result = new MasterPageGenerateResultDto
+        var result = new PageGenerateResultDto
         {
             Success = true,
-            Message = "Master Page code & SQL generated successfully.",
+            Message = "Page code & SQL generated successfully.",
             SqlScript = BuildCreateTableSql(definition.TableName, pk, definition.Fields),
             StoredProcedureScript = BuildStoredProcedureSql(module, definition.TableName, pk, definition.Fields, definition.Joins),
             EntityCode = BuildEntityCode(entityName, definition.Fields),
@@ -229,7 +229,7 @@ public class MasterPageBuilderService : IMasterPageBuilderService
         await _context.SaveChangesAsync();
     }
 
-    private static string BuildCreateTableSql(string tableName, string pk, List<MasterPageFieldDto> fields)
+    private static string BuildCreateTableSql(string tableName, string pk, List<PageFieldDto> fields)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"IF OBJECT_ID(N'[dbo].[{tableName}]', N'U') IS NULL");
@@ -255,8 +255,8 @@ public class MasterPageBuilderService : IMasterPageBuilderService
         string module,
         string tableName,
         string pk,
-        List<MasterPageFieldDto> fields,
-        List<MasterPageJoinDto> joins)
+        List<PageFieldDto> fields,
+        List<PageJoinDto> joins)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"CREATE OR ALTER PROCEDURE [dbo].[usp_{module}_GetPaginated]");
@@ -305,7 +305,7 @@ public class MasterPageBuilderService : IMasterPageBuilderService
         return sb.ToString();
     }
 
-    private static string BuildEntityCode(string entityName, List<MasterPageFieldDto> fields)
+    private static string BuildEntityCode(string entityName, List<PageFieldDto> fields)
     {
         var sb = new StringBuilder();
         sb.AppendLine("namespace GCTL.Data.Models;");
@@ -326,7 +326,7 @@ public class MasterPageBuilderService : IMasterPageBuilderService
         return sb.ToString();
     }
 
-    private static string BuildViewModelCode(string module, List<MasterPageFieldDto> fields, List<MasterPageJoinDto> joins)
+    private static string BuildViewModelCode(string module, List<PageFieldDto> fields, List<PageJoinDto> joins)
     {
         var sb = new StringBuilder();
         sb.AppendLine("namespace GCTL.Core.ViewModels." + module + ";");
@@ -361,7 +361,7 @@ public interface I{module}Service
 ";
     }
 
-    private static string BuildServiceCode(string module, string entityName, string pk, List<MasterPageFieldDto> fields)
+    private static string BuildServiceCode(string module, string entityName, string pk, List<PageFieldDto> fields)
     {
         return $@"using System.Data;
 using Dapper;
@@ -494,7 +494,7 @@ public class {module}Controller : BaseController
 ";
     }
 
-    private static string BuildSetupViewCode(string module, List<MasterPageFieldDto> fields)
+    private static string BuildSetupViewCode(string module, List<PageFieldDto> fields)
     {
         var camel = char.ToLowerInvariant(module[0]) + module[1..];
         var sb = new StringBuilder();
@@ -539,7 +539,7 @@ public class {module}Controller : BaseController
         return sb.ToString();
     }
 
-    private static string BuildGridViewCode(string module, string pk, List<MasterPageFieldDto> fields, List<MasterPageJoinDto> joins)
+    private static string BuildGridViewCode(string module, string pk, List<PageFieldDto> fields, List<PageJoinDto> joins)
     {
         var camel = char.ToLowerInvariant(module[0]) + module[1..];
         var sb = new StringBuilder();
@@ -557,7 +557,7 @@ public class {module}Controller : BaseController
         return sb.ToString();
     }
 
-    private static string BuildJsCode(string module, string camel, string pk, List<MasterPageFieldDto> fields, List<MasterPageJoinDto> joins)
+    private static string BuildJsCode(string module, string camel, string pk, List<PageFieldDto> fields, List<PageJoinDto> joins)
     {
         var cols = new List<string> { $"{{ data: '{char.ToLowerInvariant(pk[0]) + pk[1..]}' }}" };
         foreach (var f in fields.Where(x => x.ShowInGrid))
@@ -621,6 +621,6 @@ public class {module}Controller : BaseController
         return string.Concat(parts.Select(p => char.ToUpperInvariant(p[0]) + p[1..].ToLowerInvariant()));
     }
 
-    private static MasterPageGenerateResultDto Fail(string message)
+    private static PageGenerateResultDto Fail(string message)
         => new() { Success = false, Message = message };
 }

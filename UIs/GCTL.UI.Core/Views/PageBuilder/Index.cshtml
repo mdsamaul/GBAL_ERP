@@ -1,6 +1,6 @@
-@model GCTL.Core.ViewModels.MasterPageBuilder.MasterPageDefinitionDto
+﻿@model GCTL.Core.ViewModels.PageBuilder.PageDefinitionDto
 @{
-    ViewData["Title"] = "Master Page Builder";
+    ViewData["Title"] = "Page Builder";
     var tables = ViewBag.Tables as List<string> ?? new List<string>();
     var isDev = (bool)(ViewBag.IsDevelopment ?? false);
 }
@@ -10,8 +10,8 @@
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
             <div>
-                <h5 class="mb-0 fw-bold text-primary"><i class="fas fa-magic me-2"></i>Dynamic Master Page Builder</h5>
-                <small class="text-muted">UI থেকে টেবিল, জয়েন, Stored Procedure, DTO/Service/Controller/View/JS ও Menu তৈরি করুন</small>
+                <h5 class="mb-0 fw-bold text-primary"><i class="fas fa-magic me-2"></i>Dynamic Page Builder</h5>
+                <small class="text-muted">UI à¦¥à§‡à¦•à§‡ à¦Ÿà§‡à¦¬à¦¿à¦², à¦œà§Ÿà§‡à¦¨, Stored Procedure, DTO/Service/Controller/View/JS à¦“ Menu à¦¤à§ˆà¦°à¦¿ à¦•à¦°à§à¦¨</small>
             </div>
             <div class="d-flex gap-2">
                 <button type="button" id="btnPreviewGenerate" class="btn btn-primary btn-sm">
@@ -164,5 +164,5 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/pages/masterPageBuilder.js" asp-append-version="true"></script>
+    <script src="~/js/pages/PageBuilder.js" asp-append-version="true"></script>
 }

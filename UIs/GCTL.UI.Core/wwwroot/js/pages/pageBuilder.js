@@ -1,4 +1,4 @@
-$(function () {
+﻿$(function () {
     function addFieldRow(f) {
         f = f || {
             columnName: '', label: '', sqlType: 'nvarchar(150)', inputType: 'Text',
@@ -122,7 +122,7 @@ $(function () {
         var payload = collectPayload(executeSql, writeFiles);
         var token = $('input[name="__RequestVerificationToken"]').val();
         $.ajax({
-            url: '/MasterPageBuilder/Generate',
+            url: '/PageBuilder/Generate',
             type: 'POST',
             contentType: 'application/json',
             headers: token ? { 'RequestVerificationToken': token } : {},

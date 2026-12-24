@@ -1,6 +1,6 @@
-namespace GCTL.Core.ViewModels.MasterPageBuilder;
+﻿namespace GCTL.Core.ViewModels.PageBuilder;
 
-public class MasterPageDefinitionDto
+public class PageDefinitionDto
 {
     public string ModuleName { get; set; } = string.Empty;
     public string PageTitle { get; set; } = string.Empty;
@@ -13,11 +13,11 @@ public class MasterPageDefinitionDto
     public bool ExecuteSqlOnDb { get; set; } = false;
     public bool WriteFilesToProject { get; set; } = false;
 
-    public List<MasterPageFieldDto> Fields { get; set; } = new();
-    public List<MasterPageJoinDto> Joins { get; set; } = new();
+    public List<PageFieldDto> Fields { get; set; } = new();
+    public List<PageJoinDto> Joins { get; set; } = new();
 }
 
-public class MasterPageFieldDto
+public class PageFieldDto
 {
     public string ColumnName { get; set; } = string.Empty;
     public string Label { get; set; } = string.Empty;
@@ -31,7 +31,7 @@ public class MasterPageFieldDto
     public string? QuickAddUrl { get; set; }
 }
 
-public class MasterPageJoinDto
+public class PageJoinDto
 {
     public string JoinType { get; set; } = "LEFT JOIN"; // LEFT JOIN, INNER JOIN
     public string JoinTable { get; set; } = string.Empty;
@@ -42,7 +42,7 @@ public class MasterPageJoinDto
     public string SelectAlias { get; set; } = string.Empty;
 }
 
-public class MasterPageGenerateResultDto
+public class PageGenerateResultDto
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;

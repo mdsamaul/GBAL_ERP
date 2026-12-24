@@ -1,4 +1,4 @@
-using GCTL.Core.Configurations;
+﻿using GCTL.Core.Configurations;
 using GCTL.Core.Data;
 using GCTL.Core.Interfaces.Services;
 using GCTL.Core.ViewModels.Email;
@@ -14,7 +14,7 @@ using GCTL.Service.HolidayLIst;
 using GCTL.Service.Services;
 using GCTL.Service.HrmEmployees2;
 using GCTL.Service.ManageNoticeEntries;
-using GCTL.Service.MasterPageBuilder;
+using GCTL.Service.PageBuilder;
 using GCTL.Service.Menu;
 using GCTL.Service.MenuBreadcrumbs;
 using GCTL.Service.MenuTab;
@@ -62,7 +62,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMenuBreadcrumbService, MenuBreadcrumbService>();
         services.AddScoped<IUserLogPageService, UserLogPageService>();
         services.AddScoped<IManageNoticeService, ManageNoticeService>();
-        services.AddScoped<IMasterPageBuilderService, MasterPageBuilderService>();
+        services.AddScoped<IPageBuilderService, PageBuilderService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IholidayListService, HolidayListService>();
         services.AddScoped<IEmailService, EmailService>();

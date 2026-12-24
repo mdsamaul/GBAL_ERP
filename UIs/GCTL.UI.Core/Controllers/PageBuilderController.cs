@@ -1,5 +1,5 @@
-using GCTL.Core.ViewModels.MasterPageBuilder;
-using GCTL.Service.MasterPageBuilder;
+﻿using GCTL.Core.ViewModels.PageBuilder;
+using GCTL.Service.PageBuilder;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -7,13 +7,13 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 namespace GCTL.UI.Core.Controllers;
 
 [Authorize]
-public class MasterPageBuilderController : BaseController
+public class PageBuilderController : BaseController
 {
-    private readonly IMasterPageBuilderService _builderService;
+    private readonly IPageBuilderService _builderService;
     private readonly IWebHostEnvironment _environment;
 
-    public MasterPageBuilderController(
-        IMasterPageBuilderService builderService,
+    public PageBuilderController(
+        IPageBuilderService builderService,
         IWebHostEnvironment environment)
     {
         _builderService = builderService;
@@ -28,7 +28,7 @@ public class MasterPageBuilderController : BaseController
             return RedirectToAction("AccessDenied", "Account");
         }
 
-        ViewData["Title"] = "Master Page Builder";
+        ViewData["Title"] = "Page Builder";
         ViewBag.Tables = await _builderService.GetDatabaseTablesAsync();
         var parents = await _builderService.GetParentMenusAsync();
         ViewBag.ParentMenus = new SelectList(
@@ -36,11 +36,11 @@ public class MasterPageBuilderController : BaseController
             "Id", "Name");
         ViewBag.IsDevelopment = _environment.IsDevelopment();
 
-        return View(new MasterPageDefinitionDto
+        return View(new PageDefinitionDto
         {
             Fields =
             [
-                new MasterPageFieldDto { ColumnName = "Name", Label = "Name", SqlType = "nvarchar(150)", InputType = "Text", IsRequired = true, ShowInGrid = true, IsSearchable = true, IsSortable = true }
+                new PageFieldDto { ColumnName = "Name", Label = "Name", SqlType = "nvarchar(150)", InputType = "Text", IsRequired = true, ShowInGrid = true, IsSearchable = true, IsSortable = true }
             ]
         });
     }
@@ -53,7 +53,7 @@ public class MasterPageBuilderController : BaseController
     }
 
     [HttpPost]
-    public async Task<IActionResult> Generate([FromBody] MasterPageDefinitionDto definition)
+    public async Task<IActionResult> Generate([FromBody] PageDefinitionDto definition)
     {
         if (!User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
         {
