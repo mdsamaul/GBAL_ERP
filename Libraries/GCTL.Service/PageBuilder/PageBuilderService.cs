@@ -945,9 +945,9 @@ public class {module}Controller : BaseController
         sb.AppendLine($"    <style>#{camel}-grid thead th {{ background: {bgCss} !important; color: {def.GridHeaderTextColor} !important; font-weight: {fw}; font-style: {fs}; }}</style>");
         sb.AppendLine($"    <table id=\"{camel}-grid\" class=\"table table-sm table-bordered w-100\">");
         sb.AppendLine($"        <thead><tr class=\"{headAlign}\">");
-        sb.AppendLine($"            <th class=\"{MapAlignClass(def.PkAlign)}\">{pk}</th>");
+        sb.AppendLine($"            <th class=\"{MapAlignClass(def.PkHeadAlign)}\">{pk}</th>");
         foreach (var f in def.Fields.Where(x => x.ShowInGrid))
-            sb.AppendLine($"            <th class=\"{MapAlignClass(f.GridAlign)}\">{f.Label}</th>");
+            sb.AppendLine($"            <th class=\"{MapAlignClass(f.GridHeadAlign)}\">{f.Label}</th>");
         foreach (var j in def.Joins)
             sb.AppendLine($"            <th class=\"{headAlign}\">{j.SelectAlias}</th>");
         sb.AppendLine("        </tr></thead>");
@@ -959,26 +959,26 @@ public class {module}Controller : BaseController
     private static string BuildJsCode(string module, string camel, string pk, PageDefinitionDto def)
     {
         var pkProp = char.ToLowerInvariant(pk[0]) + pk[1..];
-        string MakeColDef(string prop, string? align, bool isEditLink)
+        string MakeColDef(string prop, string? bodyAlign, bool isEditLink)
         {
-            var cls = MapAlignClass(align);
+            var cls = MapAlignClass(bodyAlign);
             if (isEditLink)
             {
-                return $"{{ data: '{prop}', className: '{cls}', render: function (data, type, row) {{ var idVal = row.{pkProp} ?? row.id ?? data; return '<a href=\"javascript:void(0)\" class=\"js-{camel}-edit text-primary fw-semibold\" data-id=\"' + idVal + '\">' + (data ?? '') + '</a>'; }} }}";
+                return $"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{cls}'); }}, render: function (data, type, row) {{ var idVal = row.{pkProp} ?? row.id ?? data; return '<a href=\"javascript:void(0)\" class=\"js-{camel}-edit text-primary fw-semibold\" data-id=\"' + idVal + '\">' + (data ?? '') + '</a>'; }} }}";
             }
-            return $"{{ data: '{prop}', className: '{cls}' }}";
+            return $"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{cls}'); }} }}";
         }
 
-        var cols = new List<string> { MakeColDef(pkProp, def.PkAlign, def.PkIsEditLink) };
+        var cols = new List<string> { MakeColDef(pkProp, def.PkBodyAlign, def.PkIsEditLink) };
         foreach (var f in def.Fields.Where(x => x.ShowInGrid))
         {
             var prop = char.ToLowerInvariant(f.ColumnName[0]) + f.ColumnName[1..];
-            cols.Add(MakeColDef(prop, f.GridAlign, f.IsEditLink));
+            cols.Add(MakeColDef(prop, f.GridBodyAlign, f.IsEditLink));
         }
         foreach (var j in def.Joins)
         {
             var prop = char.ToLowerInvariant(j.SelectAlias[0]) + j.SelectAlias[1..];
-            cols.Add($"{{ data: '{prop}', className: '{MapAlignClass(def.GridHeaderAlign)}' }}");
+            cols.Add($"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{MapAlignClass(def.GridBodyAlign)}'); }} }}");
         }
 
         var populateLines = new StringBuilder();

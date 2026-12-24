@@ -19,8 +19,10 @@ public class PageDefinitionDto
     // Grid Layout & Styling
     public string GridPosition { get; set; } = "Right"; // Right or Bottom
     public bool PkIsEditLink { get; set; } = true;
-    public string PkAlign { get; set; } = "center";
+    public string PkHeadAlign { get; set; } = "center";
+    public string PkBodyAlign { get; set; } = "center";
     public string GridHeaderAlign { get; set; } = "left";
+    public string GridBodyAlign { get; set; } = "left";
     public bool GridHeaderBold { get; set; } = true;
     public bool GridHeaderItalic { get; set; } = false;
     public string GridHeaderTextColor { get; set; } = "#0f172a";
@@ -50,7 +52,8 @@ public class PageFieldDto
     public int SortOrder { get; set; }
     public int ColWidth { get; set; } = 6; // Bootstrap 1-12
     public int HeightPx { get; set; } = 36;
-    public string GridAlign { get; set; } = "left"; // left, center, right
+    public string GridHeadAlign { get; set; } = "left"; // left, center, right
+    public string GridBodyAlign { get; set; } = "left"; // left, center, right
     public bool IsEditLink { get; set; } = false;
 }
 
