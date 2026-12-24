@@ -205,6 +205,8 @@
                         <th class="text-center">Hide</th>
                         <th class="text-center">Req</th>
                         <th class="text-center">Grid</th>
+                        <th style="width:76px;">Align</th>
+                        <th class="text-center" title="Clickable Edit Link">Link</th>
                         <th class="text-center">Search</th>
                         <th></th>
                     </tr>
@@ -230,9 +232,39 @@
                 <div class="row g-2" id="visualFormRow"></div>
             </div>
             <div class="border rounded p-2 bg-white">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="small fw-bold text-secondary"><i class="fas fa-table me-1"></i>Live Grid Preview (Server-Side Pagination &amp; Joins)</span>
-                    <span class="badge bg-light text-dark border" id="gridQueryModeBadge">Mode: Stored Procedure</span>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+                    <span class="small fw-bold text-secondary"><i class="fas fa-table me-1"></i>Live Grid Designer &amp; Preview</span>
+                    <div class="d-flex flex-wrap align-items-center gap-2 small">
+                        <label class="mb-0 fw-semibold">Position:</label>
+                        <select id="GridPosition" class="form-select form-select-sm w-auto">
+                            <option value="Right" selected>Right Side (5 / 7)</option>
+                            <option value="Bottom">Bottom (Full Width)</option>
+                        </select>
+                        <label class="mb-0 fw-semibold">Head Align:</label>
+                        <select id="GridHeaderAlign" class="form-select form-select-sm w-auto">
+                            <option value="left" selected>Left</option>
+                            <option value="center">Center</option>
+                            <option value="right">Right</option>
+                        </select>
+                        <div class="form-check form-check-inline mb-0">
+                            <input type="checkbox" id="GridHeaderBold" class="form-check-input" checked />
+                            <label class="form-check-label fw-bold" for="GridHeaderBold">B</label>
+                        </div>
+                        <div class="form-check form-check-inline mb-0">
+                            <input type="checkbox" id="GridHeaderItalic" class="form-check-input" />
+                            <label class="form-check-label fst-italic" for="GridHeaderItalic">I</label>
+                        </div>
+                        <label class="mb-0 fw-semibold">Text:</label>
+                        <input type="color" id="GridHeaderTextColor" class="form-control form-control-color form-control-sm" value="#0f172a" title="Header Text Color" />
+                        <label class="mb-0 fw-semibold">Bg:</label>
+                        <select id="GridHeaderBgType" class="form-select form-select-sm w-auto">
+                            <option value="Solid" selected>Solid</option>
+                            <option value="Gradient">Gradient</option>
+                        </select>
+                        <input type="color" id="GridHeaderBgColor" class="form-control form-control-color form-control-sm" value="#f8fafc" title="Background / Gradient Start Color" />
+                        <input type="color" id="GridHeaderGradientEnd" class="form-control form-control-color form-control-sm" value="#dbeafe" title="Gradient End Color" style="display:none;" />
+                        <span class="badge bg-light text-dark border" id="gridQueryModeBadge">Mode: Stored Procedure</span>
+                    </div>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
                     <div>Show <select class="form-select form-select-sm d-inline-block w-auto"><option>10</option></select> entries</div>

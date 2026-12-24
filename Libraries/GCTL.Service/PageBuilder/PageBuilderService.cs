@@ -335,10 +335,10 @@ public class PageBuilderService : IPageBuilderService
             InterfaceCode = BuildInterfaceCode(module),
             ServiceCode = BuildServiceCode(module, entityName, pk, definition.Fields, definition.Joins, definition.QueryMode, definition.StoredProcedureName),
             ControllerCode = BuildControllerCode(module, pageTitle),
-            IndexViewCode = BuildIndexViewCode(module, pageTitle),
+            IndexViewCode = BuildIndexViewCode(module, pageTitle, definition.GridPosition),
             SetupViewCode = BuildSetupViewCode(module, definition.Fields),
-            GridViewCode = BuildGridViewCode(module, pk, definition.Fields, definition.Joins),
-            JsCode = BuildJsCode(module, camelModule, pk, definition.Fields, definition.Joins)
+            GridViewCode = BuildGridViewCode(module, pk, definition),
+            JsCode = BuildJsCode(module, camelModule, pk, definition)
         };
 
         if (definition.ExecuteSqlOnDb)
@@ -798,6 +798,13 @@ public class {module}Controller : BaseController
         return Json(new {{ draw, recordsTotal = total, recordsFiltered = total, data }});
     }}
 
+    [HttpGet]
+    public async Task<IActionResult> GetById(int id)
+    {{
+        var item = await _service.GetByIdAsync(id);
+        return Json(item);
+    }}
+
     [HttpPost]
     [ModulePermission(PermissionType.Add)]
     public async Task<IActionResult> Save({module}SetupViewModel model)
@@ -817,9 +824,12 @@ public class {module}Controller : BaseController
 ";
     }
 
-    private static string BuildIndexViewCode(string module, string pageTitle)
+    private static string BuildIndexViewCode(string module, string pageTitle, string gridPosition)
     {
         var camel = char.ToLowerInvariant(module[0]) + module[1..];
+        var isBottom = string.Equals(gridPosition, "Bottom", StringComparison.OrdinalIgnoreCase);
+        var setupCol = isBottom ? "col-12" : "col-lg-5";
+        var gridCol = isBottom ? "col-12" : "col-lg-7";
         return $@"@model GCTL.Core.ViewModels.{module}.{module}SetupViewModel
 @{{
     ViewData[""Title""] = ""{pageTitle}"";
@@ -835,10 +845,10 @@ public class {module}Controller : BaseController
         DeleteBtnClass = ""js-{camel}-delete""
     }})
     <div class=""row g-3"">
-        <div class=""col-lg-5"">
+        <div class=""{setupCol}"">
             @await Html.PartialAsync(""_Setup"", Model)
         </div>
-        <div class=""col-lg-7"">
+        <div class=""{gridCol}"">
             @await Html.PartialAsync(""_Grid"")
         </div>
     </div>
@@ -913,36 +923,74 @@ public class {module}Controller : BaseController
         return sb.ToString();
     }
 
-    private static string BuildGridViewCode(string module, string pk, List<PageFieldDto> fields, List<PageJoinDto> joins)
+    private static string MapAlignClass(string? align) => align?.ToLowerInvariant() switch
+    {
+        "center" => "text-center",
+        "right" => "text-end",
+        _ => "text-start"
+    };
+
+    private static string BuildGridViewCode(string module, string pk, PageDefinitionDto def)
     {
         var camel = char.ToLowerInvariant(module[0]) + module[1..];
+        var bgCss = string.Equals(def.GridHeaderBgType, "Gradient", StringComparison.OrdinalIgnoreCase)
+            ? $"linear-gradient(135deg, {def.GridHeaderBgColor}, {def.GridHeaderGradientEnd})"
+            : def.GridHeaderBgColor;
+        var fw = def.GridHeaderBold ? "bold" : "normal";
+        var fs = def.GridHeaderItalic ? "italic" : "normal";
+        var headAlign = MapAlignClass(def.GridHeaderAlign);
+
         var sb = new StringBuilder();
         sb.AppendLine("<div class=\"card p-3\">");
+        sb.AppendLine($"    <style>#{camel}-grid thead th {{ background: {bgCss} !important; color: {def.GridHeaderTextColor} !important; font-weight: {fw}; font-style: {fs}; }}</style>");
         sb.AppendLine($"    <table id=\"{camel}-grid\" class=\"table table-sm table-bordered w-100\">");
-        sb.AppendLine("        <thead><tr>");
-        sb.AppendLine($"            <th>{pk}</th>");
-        foreach (var f in fields.Where(x => x.ShowInGrid))
-            sb.AppendLine($"            <th>{f.Label}</th>");
-        foreach (var j in joins)
-            sb.AppendLine($"            <th>{j.SelectAlias}</th>");
+        sb.AppendLine($"        <thead><tr class=\"{headAlign}\">");
+        sb.AppendLine($"            <th class=\"{MapAlignClass(def.PkAlign)}\">{pk}</th>");
+        foreach (var f in def.Fields.Where(x => x.ShowInGrid))
+            sb.AppendLine($"            <th class=\"{MapAlignClass(f.GridAlign)}\">{f.Label}</th>");
+        foreach (var j in def.Joins)
+            sb.AppendLine($"            <th class=\"{headAlign}\">{j.SelectAlias}</th>");
         sb.AppendLine("        </tr></thead>");
         sb.AppendLine("    </table>");
         sb.AppendLine("</div>");
         return sb.ToString();
     }
 
-    private static string BuildJsCode(string module, string camel, string pk, List<PageFieldDto> fields, List<PageJoinDto> joins)
+    private static string BuildJsCode(string module, string camel, string pk, PageDefinitionDto def)
     {
-        var cols = new List<string> { $"{{ data: '{char.ToLowerInvariant(pk[0]) + pk[1..]}' }}" };
-        foreach (var f in fields.Where(x => x.ShowInGrid))
+        var pkProp = char.ToLowerInvariant(pk[0]) + pk[1..];
+        string MakeColDef(string prop, string? align, bool isEditLink)
+        {
+            var cls = MapAlignClass(align);
+            if (isEditLink)
+            {
+                return $"{{ data: '{prop}', className: '{cls}', render: function (data, type, row) {{ var idVal = row.{pkProp} ?? row.id ?? data; return '<a href=\"javascript:void(0)\" class=\"js-{camel}-edit text-primary fw-semibold\" data-id=\"' + idVal + '\">' + (data ?? '') + '</a>'; }} }}";
+            }
+            return $"{{ data: '{prop}', className: '{cls}' }}";
+        }
+
+        var cols = new List<string> { MakeColDef(pkProp, def.PkAlign, def.PkIsEditLink) };
+        foreach (var f in def.Fields.Where(x => x.ShowInGrid))
         {
             var prop = char.ToLowerInvariant(f.ColumnName[0]) + f.ColumnName[1..];
-            cols.Add($"{{ data: '{prop}' }}");
+            cols.Add(MakeColDef(prop, f.GridAlign, f.IsEditLink));
         }
-        foreach (var j in joins)
+        foreach (var j in def.Joins)
         {
             var prop = char.ToLowerInvariant(j.SelectAlias[0]) + j.SelectAlias[1..];
-            cols.Add($"{{ data: '{prop}' }}");
+            cols.Add($"{{ data: '{prop}', className: '{MapAlignClass(def.GridHeaderAlign)}' }}");
+        }
+
+        var populateLines = new StringBuilder();
+        foreach (var f in def.Fields)
+        {
+            var prop = char.ToLowerInvariant(f.ColumnName[0]) + f.ColumnName[1..];
+            if (f.InputType == "Checkbox")
+                populateLines.AppendLine($"                $('#{f.ColumnName}').prop('checked', !!item.{prop});");
+            else if (f.InputType == "SingleDropdown" || f.InputType == "MultiDropdown")
+                populateLines.AppendLine($"                $('#{f.ColumnName}').val(item.{prop}).trigger('change');");
+            else
+                populateLines.AppendLine($"                $('#{f.ColumnName}').val(item.{prop} ?? '');");
         }
 
         return $@"$(function () {{
@@ -956,11 +1004,22 @@ public class {module}Controller : BaseController
         columns: [{string.Join(", ", cols)}]
     }});
 
+    $(document).on('click', '.js-{camel}-edit', function () {{
+        var id = $(this).data('id');
+        if (!id) return;
+        $.get('/{module}/GetById', {{ id: id }}, function (item) {{
+            if (!item) return;
+            $('#Id').val(item.id ?? item.{pkProp} ?? id);
+{populateLines.ToString().TrimEnd()}
+        }});
+    }});
+
     $(document).on('click', '.js-{camel}-save', function () {{
         $.post('/{module}/Save', $('#{camel}-form').serialize(), function (res) {{
             if (res.isSuccess) {{
                 toastr.success(res.message);
                 $('#{camel}-form')[0].reset();
+                $('#Id').val('');
                 if (grid) grid.ajax.reload(null, false);
             }} else {{
                 toastr.error(res.message);
@@ -970,6 +1029,7 @@ public class {module}Controller : BaseController
 
     $(document).on('click', '.js-{camel}-clear', function () {{
         $('#{camel}-form')[0].reset();
+        $('#Id').val('');
     }});
 }});
 ";

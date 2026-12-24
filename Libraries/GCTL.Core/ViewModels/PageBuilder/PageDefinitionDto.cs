@@ -16,6 +16,18 @@ public class PageDefinitionDto
     public string? StoredProcedureName { get; set; }
     public bool HasSavedDesign { get; set; }
 
+    // Grid Layout & Styling
+    public string GridPosition { get; set; } = "Right"; // Right or Bottom
+    public bool PkIsEditLink { get; set; } = true;
+    public string PkAlign { get; set; } = "center";
+    public string GridHeaderAlign { get; set; } = "left";
+    public bool GridHeaderBold { get; set; } = true;
+    public bool GridHeaderItalic { get; set; } = false;
+    public string GridHeaderTextColor { get; set; } = "#0f172a";
+    public string GridHeaderBgType { get; set; } = "Solid"; // Solid or Gradient
+    public string GridHeaderBgColor { get; set; } = "#f8fafc";
+    public string GridHeaderGradientEnd { get; set; } = "#e2e8f0";
+
     public List<PageFieldDto> Fields { get; set; } = new();
     public List<PageJoinDto> Joins { get; set; } = new();
 }
@@ -38,6 +50,8 @@ public class PageFieldDto
     public int SortOrder { get; set; }
     public int ColWidth { get; set; } = 6; // Bootstrap 1-12
     public int HeightPx { get; set; } = 36;
+    public string GridAlign { get; set; } = "left"; // left, center, right
+    public bool IsEditLink { get; set; } = false;
 }
 
 public class SpUpdateRequestDto
