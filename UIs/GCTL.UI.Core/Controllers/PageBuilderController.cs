@@ -52,6 +52,13 @@ public class PageBuilderController : BaseController
         return Json(cols);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetTableSchema(string tableName)
+    {
+        var (primaryKey, fields) = await _builderService.GetTableSchemaAsync(tableName);
+        return Json(new { primaryKey, fields });
+    }
+
     [HttpPost]
     public async Task<IActionResult> Generate([FromBody] PageDefinitionDto definition)
     {

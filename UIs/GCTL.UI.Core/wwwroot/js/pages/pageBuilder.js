@@ -12,6 +12,7 @@
                     <option value="nvarchar(50)" ${f.sqlType === 'nvarchar(50)' ? 'selected' : ''}>nvarchar(50)</option>
                     <option value="nvarchar(150)" ${f.sqlType === 'nvarchar(150)' ? 'selected' : ''}>nvarchar(150)</option>
                     <option value="nvarchar(500)" ${f.sqlType === 'nvarchar(500)' ? 'selected' : ''}>nvarchar(500)</option>
+                    <option value="nvarchar(max)" ${f.sqlType === 'nvarchar(max)' ? 'selected' : ''}>nvarchar(max)</option>
                     <option value="int" ${f.sqlType === 'int' ? 'selected' : ''}>int</option>
                     <option value="decimal(18,2)" ${f.sqlType === 'decimal(18,2)' ? 'selected' : ''}>decimal(18,2)</option>
                     <option value="bit" ${f.sqlType === 'bit' ? 'selected' : ''}>bit</option>
@@ -65,6 +66,24 @@
     $('#btnAddField').on('click', function () { addFieldRow(); });
     $('#btnAddJoin').on('click', function () { addJoinRow(); });
     $(document).on('click', '.js-remove-row', function () { $(this).closest('tr').remove(); });
+
+    $('#btnLoadTableSchema').on('click', function () {
+        var tableName = $('#TableName').val().trim();
+        if (!tableName) {
+            toastr.warning('Please enter or select an existing SQL Table Name.');
+            return;
+        }
+        $.get('/PageBuilder/GetTableSchema', { tableName: tableName }, function (res) {
+            if (!res || !res.fields || res.fields.length === 0) {
+                toastr.info('Table not found in DB yet (new table will be created on Generate).');
+                return;
+            }
+            $('#PrimaryKeyColumn').val(res.primaryKey || 'AutoId');
+            $('#fieldsTable tbody').empty();
+            res.fields.forEach(function (f) { addFieldRow(f); });
+            toastr.success('Loaded ' + res.fields.length + ' columns from ' + tableName + ' (PK: ' + res.primaryKey + ').');
+        });
+    });
 
     function collectPayload(executeSql, writeFiles) {
         var fields = [];

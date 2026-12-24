@@ -70,6 +70,90 @@ public class PageBuilderService : IPageBuilderService
         return columns;
     }
 
+    public async Task<(string PrimaryKey, List<PageFieldDto> Fields)> GetTableSchemaAsync(string tableName)
+    {
+        var fields = new List<PageFieldDto>();
+        var primaryKey = "AutoId";
+        if (!IsValidIdentifier(tableName))
+        {
+            return (primaryKey, fields);
+        }
+
+        var auditCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "LUser", "LDate", "LIP", "LMAC", "ModifyDate"
+        };
+
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+
+            using (var pkCmd = sqlConn.CreateCommand())
+            {
+                pkCmd.CommandText = @"
+                    SELECT TOP 1 k.COLUMN_NAME
+                    FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS t
+                    JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE k
+                      ON t.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND t.TABLE_NAME = k.TABLE_NAME
+                    WHERE t.CONSTRAINT_TYPE = 'PRIMARY KEY' AND t.TABLE_NAME = @TableName
+                    ORDER BY k.ORDINAL_POSITION";
+                pkCmd.Parameters.Add(new SqlParameter("@TableName", SqlDbType.NVarChar, 128) { Value = tableName });
+                var pkObj = await pkCmd.ExecuteScalarAsync();
+                if (pkObj is string pkStr && !string.IsNullOrWhiteSpace(pkStr))
+                {
+                    primaryKey = pkStr;
+                }
+            }
+
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME = @TableName
+                ORDER BY ORDINAL_POSITION";
+            cmd.Parameters.Add(new SqlParameter("@TableName", SqlDbType.NVarChar, 128) { Value = tableName });
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var colName = reader.GetString(0);
+                if (string.Equals(colName, primaryKey, StringComparison.OrdinalIgnoreCase) || auditCols.Contains(colName))
+                    continue;
+
+                var dataType = reader.GetString(1).ToLowerInvariant();
+                var maxLen = reader.IsDBNull(2) ? (int?)null : reader.GetInt32(2);
+                var isNullable = string.Equals(reader.GetString(5), "YES", StringComparison.OrdinalIgnoreCase);
+
+                var (sqlType, inputType) = dataType switch
+                {
+                    "int" or "bigint" or "smallint" or "tinyint" => ("int", "Number"),
+                    "decimal" or "numeric" or "money" or "float" => ("decimal(18,2)", "Decimal"),
+                    "bit" => ("bit", "Checkbox"),
+                    "datetime" or "datetime2" or "date" or "smalldatetime" => ("datetime", "Date"),
+                    _ when maxLen == -1 || maxLen > 500 => ("nvarchar(max)", "Text"),
+                    _ when maxLen <= 50 => ("nvarchar(50)", "Text"),
+                    _ when maxLen <= 150 => ("nvarchar(150)", "Text"),
+                    _ => ("nvarchar(500)", "Text")
+                };
+
+                fields.Add(new PageFieldDto
+                {
+                    ColumnName = colName,
+                    Label = Regex.Replace(colName, "([a-z])([A-Z])", "$1 $2"),
+                    SqlType = sqlType,
+                    InputType = inputType,
+                    IsRequired = !isNullable,
+                    ShowInGrid = true,
+                    IsSearchable = inputType == "Text",
+                    IsSortable = true
+                });
+            }
+        }
+
+        return (primaryKey, fields);
+    }
+
     public async Task<List<(string MenuId, string Title)>> GetParentMenusAsync()
     {
         var items = await _context.CoreMenuTabs
