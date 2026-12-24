@@ -1,9 +1,83 @@
-﻿@model GCTL.Core.ViewModels.PageBuilder.PageDefinitionDto
+@using GCTL.Core.ViewModels.PageBuilder
+@model PageDefinitionDto
 @{
     ViewData["Title"] = "Page Builder";
-    var tables = ViewBag.Tables as List<string> ?? new List<string>();
+    var tableInfos = ViewBag.TableInfos as List<PageTableInfoDto> ?? new List<PageTableInfoDto>();
+    var storedProcedures = ViewBag.StoredProcedures as List<SpInfoDto> ?? new List<SpInfoDto>();
     var isDev = (bool)(ViewBag.IsDevelopment ?? false);
 }
+
+<style>
+    .pb-designer-canvas {
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: .5rem;
+        padding: 1rem;
+        min-height: 160px;
+    }
+    .pb-field-card {
+        position: relative;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: .45rem;
+        padding: .55rem .75rem .7rem .75rem;
+        transition: box-shadow .15s ease, border-color .15s ease;
+        user-select: none;
+    }
+    .pb-field-card:hover {
+        border-color: #3b82f6;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, .12);
+    }
+    .pb-field-card.is-resizing {
+        border-color: #2563eb;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, .2);
+        z-index: 10;
+    }
+    .pb-dim-badge {
+        font-size: .68rem;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 1px 6px;
+        border-radius: 4px;
+    }
+    .pb-resize-right {
+        position: absolute;
+        top: 6px;
+        right: 0;
+        width: 8px;
+        bottom: 12px;
+        cursor: ew-resize;
+        border-radius: 0 4px 4px 0;
+    }
+    .pb-resize-right:hover {
+        background: rgba(59, 130, 246, .25);
+    }
+    .pb-resize-bottom {
+        position: absolute;
+        left: 6px;
+        right: 12px;
+        bottom: 0;
+        height: 8px;
+        cursor: ns-resize;
+        border-radius: 0 0 4px 4px;
+    }
+    .pb-resize-bottom:hover {
+        background: rgba(59, 130, 246, .25);
+    }
+    .pb-resize-corner {
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        width: 12px;
+        height: 12px;
+        cursor: nwse-resize;
+        background: linear-gradient(135deg, transparent 50%, #94a3b8 50%);
+        border-radius: 0 0 4px 0;
+    }
+    .pb-resize-corner:hover {
+        background: linear-gradient(135deg, transparent 50%, #2563eb 50%);
+    }
+</style>
 
 <div class="container-fluid py-2">
     @Html.AntiForgeryToken()
@@ -11,7 +85,7 @@
         <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
             <div>
                 <h5 class="mb-0 fw-bold text-primary"><i class="fas fa-magic me-2"></i>Dynamic Page Builder</h5>
-                <small class="text-muted">UI à¦¥à§‡à¦•à§‡ à¦Ÿà§‡à¦¬à¦¿à¦², à¦œà§Ÿà§‡à¦¨, Stored Procedure, DTO/Service/Controller/View/JS à¦“ Menu à¦¤à§ˆà¦°à¦¿ à¦•à¦°à§à¦¨</small>
+                <small class="text-muted">SQL টেবিল সিলেক্ট বা তৈরি, মাউস ড্র্যাগ দিয়ে ফিল্ড ডিজাইন, জয়েন, Stored Procedure এক্সিকিউট ও মেনু তৈরি করুন</small>
             </div>
             <div class="d-flex gap-2">
                 <button type="button" id="btnPreviewGenerate" class="btn btn-primary btn-sm">
@@ -27,44 +101,59 @@
         </div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Module Name (Controller)</label>
-                    <input type="text" id="ModuleName" class="form-control form-control-sm" placeholder="e.g. Brand" value="Brand" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Page Title</label>
-                    <input type="text" id="PageTitle" class="form-control form-control-sm" placeholder="e.g. Brand Setup" value="Brand Setup" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">SQL Table Name</label>
-                    <div class="input-group input-group-sm">
-                        <input type="text" id="TableName" list="existingTables" class="form-control form-control-sm" placeholder="e.g. Inv_Def_Brand" value="Inv_Def_Brand" />
-                        <button type="button" id="btnLoadTableSchema" class="btn btn-outline-secondary" title="Load columns from existing DB table">
+                <div class="col-md-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label class="form-label small fw-semibold mb-1">SQL Table Name (Database Tables)</label>
+                        <button type="button" id="btnToggleNewTable" class="btn btn-link btn-sm p-0 text-decoration-none" title="Create brand new SQL table">
+                            <i class="fas fa-plus-circle"></i> New Table
+                        </button>
+                    </div>
+                    <div id="existingTableSelectWrap">
+                        <select id="TableNameSelect" class="form-select form-select-sm custom-select-single" data-placeholder="-- Select DB Table --">
+                            <option value="">-- Select DB Table --</option>
+                            @foreach (var t in tableInfos)
+                            {
+                                var statusText = t.HasScreen
+                                    ? $"[Has Screen: {t.ScreenName}]"
+                                    : "[No Screen]";
+                                <option value="@t.TableName" data-has-screen="@(t.HasScreen ? "true" : "false")" data-screen="@t.ScreenName">
+                                    @t.TableName (@t.ColumnCount cols) — @statusText
+                                </option>
+                            }
+                        </select>
+                        <div id="tableScreenStatusBadge" class="mt-1 small"></div>
+                    </div>
+                    <div id="newTableInputWrap" class="input-group input-group-sm" style="display:none;">
+                        <input type="text" id="TableName" class="form-control form-control-sm" placeholder="e.g. Inv_Def_Brand" value="Inv_Def_Brand" />
+                        <button type="button" id="btnLoadTableSchema" class="btn btn-outline-secondary" title="Load columns from DB table">
                             <i class="fas fa-sync-alt"></i> Load
                         </button>
                     </div>
-                    <datalist id="existingTables">
-                        @foreach (var t in tables)
-                        {
-                            <option value="@t"></option>
-                        }
-                    </datalist>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Module Name (Controller)</label>
+                    <input type="text" id="ModuleName" class="form-control form-control-sm" placeholder="e.g. Brand" value="Brand" />
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Primary Key Column</label>
+                    <label class="form-label small fw-semibold mb-1">Page Title</label>
+                    <input type="text" id="PageTitle" class="form-control form-control-sm" placeholder="e.g. Brand Setup" value="Brand Setup" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Primary Key Column</label>
                     <input type="text" id="PrimaryKeyColumn" class="form-control form-control-sm" value="AutoId" />
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Parent Menu</label>
-                    <select id="MenuParentId" class="form-select form-select-sm" asp-items="@ViewBag.ParentMenus as SelectList"></select>
+                    <label class="form-label small fw-semibold mb-1">Parent Menu</label>
+                    <select id="MenuParentId" class="form-select form-select-sm custom-select-single" asp-items="@ViewBag.ParentMenus as SelectList"></select>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Menu Title</label>
+                    <label class="form-label small fw-semibold mb-1">Menu Title</label>
                     <input type="text" id="MenuTitle" class="form-control form-control-sm" value="Brand Setup" />
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Menu Icon (FontAwesome)</label>
+                    <label class="form-label small fw-semibold mb-1">Menu Icon (FontAwesome)</label>
                     <input type="text" id="MenuIcon" class="form-control form-control-sm" value="fas fa-tags" />
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
@@ -93,8 +182,11 @@
                         <th>Label</th>
                         <th>SQL Type</th>
                         <th>Input Control</th>
+                        <th style="width:70px;">Col (1-12)</th>
+                        <th style="width:78px;">Height (px)</th>
                         <th>Lookup URL (10/page)</th>
                         <th>Quick-Add URL (+)</th>
+                        <th class="text-center" title="Show + icon next to dropdown">+ Icon</th>
                         <th class="text-center">Req</th>
                         <th class="text-center">Grid</th>
                         <th class="text-center">Search</th>
@@ -106,10 +198,28 @@
         </div>
     </div>
 
+    <!-- Live Visual Form Designer (Mouse Drag Resize Width & Height) -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-arrows-alt me-1 text-primary"></i>2. Live Visual Form Designer (Mouse Drag Width &amp; Height)</h6>
+                <small class="text-muted">ফিল্ডের ডান পাশ টেনে Width (col-md-1..12) এবং নিচের/কোণার হ্যান্ডেল টেনে Height (px) অ্যাডজাস্ট করুন</small>
+            </div>
+            <button type="button" id="btnRefreshCanvas" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-sync me-1"></i> Refresh Preview
+            </button>
+        </div>
+        <div class="card-body p-2">
+            <div id="visualFormCanvas" class="pb-designer-canvas">
+                <div class="row g-2" id="visualFormRow"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Table Joins -->
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
-            <h6 class="mb-0 fw-bold">2. Table Joins (for Stored Procedure &amp; Grid)</h6>
+            <h6 class="mb-0 fw-bold">3. Table Joins (for Stored Procedure &amp; Grid)</h6>
             <button type="button" id="btnAddJoin" class="btn btn-outline-primary btn-sm">
                 <i class="fas fa-link me-1"></i> Add Join
             </button>
@@ -130,6 +240,51 @@
                 </thead>
                 <tbody></tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Stored Procedure Runner -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-database me-1 text-success"></i>4. Stored Procedure Runner (Execute SP)</h6>
+                <small class="text-muted">ডাটাবেজের যেকোনো Stored Procedure সিলেক্ট করে প্যারামিটার দিয়ে টেস্ট/এক্সিকিউট করুন</small>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Stored Procedure</label>
+                    <select id="SpSelect" class="form-select form-select-sm custom-select-single" data-placeholder="-- Select Stored Procedure --">
+                        <option value="">-- Select Stored Procedure --</option>
+                        @foreach (var sp in storedProcedures)
+                        {
+                            <option value="@sp.FullName">@sp.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Or Type SP Name</label>
+                    <input type="text" id="SpCustomName" class="form-control form-control-sm" placeholder="e.g. dbo.usp_Brand_GetPaginated" />
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="button" id="btnLoadSpParams" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-sliders-h me-1"></i> Load Params
+                    </button>
+                    <button type="button" id="btnExecuteSp" class="btn btn-success btn-sm">
+                        <i class="fas fa-play me-1"></i> Execute SP
+                    </button>
+                </div>
+            </div>
+
+            <div id="spParamsContainer" class="row g-2 mb-3"></div>
+            <div id="spExecuteStatus" class="small mb-2"></div>
+            <div class="table-responsive" id="spResultWrap" style="display:none; max-height: 360px; overflow: auto;">
+                <table class="table table-sm table-bordered table-striped mb-0" id="spResultTable">
+                    <thead class="table-light"></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </div>
     </div>
 

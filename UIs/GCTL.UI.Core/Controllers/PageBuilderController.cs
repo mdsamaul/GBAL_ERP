@@ -29,7 +29,10 @@ public class PageBuilderController : BaseController
         }
 
         ViewData["Title"] = "Page Builder";
-        ViewBag.Tables = await _builderService.GetDatabaseTablesAsync();
+        var tableInfos = await _builderService.GetDatabaseTablesWithScreenStatusAsync(_environment.ContentRootPath);
+        ViewBag.TableInfos = tableInfos;
+        ViewBag.Tables = tableInfos.Select(t => t.TableName).ToList();
+        ViewBag.StoredProcedures = await _builderService.GetStoredProceduresAsync();
         var parents = await _builderService.GetParentMenusAsync();
         ViewBag.ParentMenus = new SelectList(
             parents.Select(p => new { Id = p.MenuId, Name = p.Title }).Prepend(new { Id = "0", Name = "-- Root Menu --" }),
@@ -55,8 +58,41 @@ public class PageBuilderController : BaseController
     [HttpGet]
     public async Task<IActionResult> GetTableSchema(string tableName)
     {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
         var (primaryKey, fields) = await _builderService.GetTableSchemaAsync(tableName);
         return Json(new { primaryKey, fields });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetStoredProcedures()
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var list = await _builderService.GetStoredProceduresAsync();
+        return Json(list);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetStoredProcedureParameters(string spName)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var list = await _builderService.GetStoredProcedureParametersAsync(spName);
+        return Json(list);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ExecuteStoredProcedure([FromBody] SpExecuteRequestDto request)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var result = await _builderService.ExecuteStoredProcedureAsync(request);
+        return Json(result);
     }
 
     [HttpPost]

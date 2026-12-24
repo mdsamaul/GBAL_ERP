@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Text;
 using System.Text.RegularExpressions;
 using GCTL.Core.ViewModels.PageBuilder;
@@ -44,6 +44,111 @@ public class PageBuilderService : IPageBuilderService
             }
         }
         return tables;
+    }
+
+    public async Task<List<PageTableInfoDto>> GetDatabaseTablesWithScreenStatusAsync(string contentRootPath)
+    {
+        var result = new List<PageTableInfoDto>();
+        var rawTables = new List<(string Name, int ColCount)>();
+
+        using (var conn = _dapperContext.CreateConnection())
+        {
+            if (conn is SqlConnection sqlConn)
+            {
+                await sqlConn.OpenAsync();
+                using var cmd = sqlConn.CreateCommand();
+                cmd.CommandText = @"
+                    SELECT t.TABLE_NAME, COUNT(c.COLUMN_NAME) AS ColCount
+                    FROM INFORMATION_SCHEMA.TABLES t
+                    LEFT JOIN INFORMATION_SCHEMA.COLUMNS c ON t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_SCHEMA = c.TABLE_SCHEMA
+                    WHERE t.TABLE_TYPE = 'BASE TABLE'
+                    GROUP BY t.TABLE_NAME
+                    ORDER BY t.TABLE_NAME";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    rawTables.Add((reader.GetString(0), reader.IsDBNull(1) ? 0 : reader.GetInt32(1)));
+                }
+            }
+        }
+
+        // Gather existing controllers & menus to detect which tables already have screens
+        var menuControllers = await _context.CoreMenuTabs
+            .AsNoTracking()
+            .Where(m => !string.IsNullOrWhiteSpace(m.ControllerName))
+            .Select(m => new { Controller = m.ControllerName!.Trim(), Title = m.Title.Trim() })
+            .ToListAsync();
+
+        var existingControllers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var ctrlDir = Path.Combine(contentRootPath, "Controllers");
+        if (Directory.Exists(ctrlDir))
+        {
+            foreach (var file in Directory.GetFiles(ctrlDir, "*Controller.cs"))
+            {
+                var ctrlName = Path.GetFileNameWithoutExtension(file);
+                if (ctrlName.EndsWith("Controller", StringComparison.OrdinalIgnoreCase))
+                {
+                    ctrlName = ctrlName[..^"Controller".Length];
+                }
+                var menuTitle = menuControllers.FirstOrDefault(m => string.Equals(m.Controller, ctrlName, StringComparison.OrdinalIgnoreCase))?.Title;
+                existingControllers[ctrlName] = string.IsNullOrWhiteSpace(menuTitle) ? ctrlName : menuTitle;
+            }
+        }
+
+        // Known table -> controller mappings + normalized matching
+        var knownMappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Core_Company"] = "Companies",
+            ["Core_UserInfo"] = "UserAccess",
+            ["Core_MenuTab"] = "MenuTab",
+            ["Core_MenuTab2"] = "MenuTab",
+            ["Core_AccessCode"] = "MenuTab",
+            ["HRM_Employee"] = "HrmEmployee",
+            ["HRM_Employee2"] = "HrmEmployee",
+            ["Core_Notice"] = "ManageNoticeEntry",
+            ["ManageNotice"] = "ManageNoticeEntry",
+            ["Core_UserLog"] = "UserLog"
+        };
+
+        foreach (var (tableName, colCount) in rawTables)
+        {
+            bool hasScreen = false;
+            string? screenName = null;
+
+            if (knownMappings.TryGetValue(tableName, out var mappedCtrl) && existingControllers.TryGetValue(mappedCtrl, out var mappedTitle))
+            {
+                hasScreen = true;
+                screenName = mappedTitle;
+            }
+            else
+            {
+                var normalizedTable = tableName.Replace("_", string.Empty);
+                var strippedTable = tableName.Contains('_') ? tableName[(tableName.LastIndexOf('_') + 1)..] : tableName;
+
+                foreach (var kv in existingControllers)
+                {
+                    if (string.Equals(kv.Key, tableName, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(kv.Key, normalizedTable, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(kv.Key, strippedTable, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(kv.Key, strippedTable + "s", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasScreen = true;
+                        screenName = kv.Value;
+                        break;
+                    }
+                }
+            }
+
+            result.Add(new PageTableInfoDto
+            {
+                TableName = tableName,
+                HasScreen = hasScreen,
+                ScreenName = screenName,
+                ColumnCount = colCount
+            });
+        }
+
+        return result;
     }
 
     public async Task<List<string>> GetTableColumnsAsync(string tableName)
@@ -137,6 +242,9 @@ public class PageBuilderService : IPageBuilderService
                     _ => ("nvarchar(500)", "Text")
                 };
 
+                var isTextarea = inputType == "Text" && (sqlType == "nvarchar(max)" || sqlType == "nvarchar(500)");
+                if (isTextarea) inputType = "TextArea";
+
                 fields.Add(new PageFieldDto
                 {
                     ColumnName = colName,
@@ -145,8 +253,11 @@ public class PageBuilderService : IPageBuilderService
                     InputType = inputType,
                     IsRequired = !isNullable,
                     ShowInGrid = true,
-                    IsSearchable = inputType == "Text",
-                    IsSortable = true
+                    IsSearchable = inputType == "Text" || inputType == "TextArea",
+                    IsSortable = true,
+                    ColWidth = isTextarea ? 12 : 6,
+                    HeightPx = isTextarea ? 84 : 36,
+                    ShowQuickAddPlus = inputType == "SingleDropdown" || inputType == "MultiDropdown"
                 });
             }
         }
@@ -585,14 +696,18 @@ public class {module}Controller : BaseController
         sb.AppendLine($"@model GCTL.Core.ViewModels.{module}.{module}SetupViewModel");
         sb.AppendLine($"<form id=\"{camel}-form\" class=\"card p-3\">");
         sb.AppendLine("    <input type=\"hidden\" asp-for=\"Id\" />");
+        sb.AppendLine("    <div class=\"row g-2\">");
         foreach (var f in fields)
         {
-            sb.AppendLine("    <div class=\"mb-2\">");
+            var colWidth = Math.Clamp(f.ColWidth <= 0 ? 6 : f.ColWidth, 1, 12);
+            var heightPx = Math.Clamp(f.HeightPx <= 0 ? 36 : f.HeightPx, 28, 300);
+            sb.AppendLine($"    <div class=\"col-md-{colWidth} mb-2\">");
             sb.AppendLine($"        <div class=\"d-flex justify-content-between align-items-center\">");
             sb.AppendLine($"            <label asp-for=\"{f.ColumnName}\" class=\"form-label small fw-semibold\">{f.Label}</label>");
-            if (!string.IsNullOrWhiteSpace(f.QuickAddUrl))
+            if (f.ShowQuickAddPlus || !string.IsNullOrWhiteSpace(f.QuickAddUrl))
             {
-                sb.AppendLine($"            <button type=\"button\" class=\"btn btn-link btn-sm p-0 js-quick-add\" data-url=\"{f.QuickAddUrl}\" data-target=\"#{f.ColumnName}\" data-title=\"Add {f.Label}\"><i class=\"fas fa-plus-circle\"></i></button>");
+                var qUrl = string.IsNullOrWhiteSpace(f.QuickAddUrl) ? "#" : f.QuickAddUrl;
+                sb.AppendLine($"            <button type=\"button\" class=\"btn btn-link btn-sm p-0 js-quick-add\" data-url=\"{qUrl}\" data-target=\"#{f.ColumnName}\" data-title=\"Add {f.Label}\" title=\"Add {f.Label}\"><i class=\"fas fa-plus-circle text-primary\"></i></button>");
             }
             sb.AppendLine("        </div>");
 
@@ -601,22 +716,27 @@ public class {module}Controller : BaseController
                 var cls = f.InputType == "MultiDropdown" ? "custom-select-multi" : "custom-select-single";
                 var mult = f.InputType == "MultiDropdown" ? " multiple=\"multiple\"" : "";
                 var ajax = !string.IsNullOrWhiteSpace(f.LookupUrl) ? $" data-ajax-url=\"{f.LookupUrl}\" data-page-size=\"10\"" : "";
-                sb.AppendLine($"        <select asp-for=\"{f.ColumnName}\" class=\"form-select form-select-sm {cls}\"{mult}{ajax} data-placeholder=\"Select {f.Label}\"></select>");
+                sb.AppendLine($"        <select asp-for=\"{f.ColumnName}\" class=\"form-select form-select-sm {cls}\"{mult}{ajax} data-placeholder=\"Select {f.Label}\" style=\"height: {heightPx}px;\"></select>");
             }
             else if (f.InputType == "Date")
             {
-                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm custom-datepicker\" placeholder=\"Select Date\" />");
+                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm custom-datepicker\" placeholder=\"Select Date\" style=\"height: {heightPx}px;\" />");
             }
             else if (f.InputType == "Checkbox")
             {
-                sb.AppendLine($"        <div class=\"form-check\"><input asp-for=\"{f.ColumnName}\" class=\"form-check-input\" type=\"checkbox\" /></div>");
+                sb.AppendLine($"        <div class=\"form-check pt-1\"><input asp-for=\"{f.ColumnName}\" class=\"form-check-input\" type=\"checkbox\" /></div>");
+            }
+            else if (f.InputType == "TextArea")
+            {
+                sb.AppendLine($"        <textarea asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\" style=\"height: {heightPx}px;\"></textarea>");
             }
             else
             {
-                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\" />");
+                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\" style=\"height: {heightPx}px;\" />");
             }
             sb.AppendLine("    </div>");
         }
+        sb.AppendLine("    </div>");
         sb.AppendLine("    <partial name=\"_Auditing\" model=\"Model\" />");
         sb.AppendLine($"    @await Html.PartialAsync(\"_Toolbars\", new GCTL.UI.Core.ViewModels.ToobarModel {{ IsPlain = true, ShowSave = true, ShowClear = true, SaveBtnClass = \"js-{camel}-save\", ClearBtnClass = \"js-{camel}-clear\" }})");
         sb.AppendLine("</form>");
@@ -707,4 +827,142 @@ public class {module}Controller : BaseController
 
     private static PageGenerateResultDto Fail(string message)
         => new() { Success = false, Message = message };
+
+    public async Task<List<SpInfoDto>> GetStoredProceduresAsync()
+    {
+        var list = new List<SpInfoDto>();
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT s.name AS SchemaName, p.name AS ProcedureName
+                FROM sys.procedures p
+                INNER JOIN sys.schemas s ON p.schema_id = s.schema_id
+                WHERE p.is_ms_shipped = 0
+                ORDER BY s.name, p.name";
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                list.Add(new SpInfoDto
+                {
+                    SchemaName = reader.GetString(0),
+                    ProcedureName = reader.GetString(1)
+                });
+            }
+        }
+        return list;
+    }
+
+    public async Task<List<SpParameterDto>> GetStoredProcedureParametersAsync(string spName)
+    {
+        var list = new List<SpParameterDto>();
+        if (string.IsNullOrWhiteSpace(spName)) return list;
+
+        var cleanName = spName.Contains('.') ? spName[(spName.IndexOf('.') + 1)..] : spName;
+        if (!IsValidIdentifier(cleanName)) return list;
+
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT par.name, t.name AS DataType, par.is_output
+                FROM sys.parameters par
+                INNER JOIN sys.types t ON par.user_type_id = t.user_type_id
+                INNER JOIN sys.procedures p ON par.object_id = p.object_id
+                WHERE p.name = @SpName
+                ORDER BY par.parameter_id";
+            cmd.Parameters.Add(new SqlParameter("@SpName", SqlDbType.NVarChar, 128) { Value = cleanName });
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                list.Add(new SpParameterDto
+                {
+                    Name = reader.GetString(0),
+                    DataType = reader.GetString(1),
+                    IsOutput = reader.GetBoolean(2)
+                });
+            }
+        }
+        return list;
+    }
+
+    public async Task<SpExecuteResultDto> ExecuteStoredProcedureAsync(SpExecuteRequestDto request)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        if (request == null || string.IsNullOrWhiteSpace(request.ProcedureName))
+        {
+            return new SpExecuteResultDto { Success = false, Message = "Stored Procedure name is required." };
+        }
+
+        var parts = request.ProcedureName.Trim().Split('.');
+        if (parts.Length > 2 || parts.Any(p => !IsValidIdentifier(p.Trim('[', ']'))))
+        {
+            return new SpExecuteResultDto { Success = false, Message = "Invalid Stored Procedure name." };
+        }
+
+        var safeSpName = string.Join(".", parts.Select(p => $"[{p.Trim('[', ']')}]"));
+        var res = new SpExecuteResultDto();
+
+        try
+        {
+            using var conn = _dapperContext.CreateConnection();
+            if (conn is SqlConnection sqlConn)
+            {
+                await sqlConn.OpenAsync();
+                using var cmd = sqlConn.CreateCommand();
+                cmd.CommandText = safeSpName;
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.CommandTimeout = 30;
+
+                foreach (var p in request.Parameters)
+                {
+                    if (string.IsNullOrWhiteSpace(p.Name)) continue;
+                    var paramName = p.Name.StartsWith("@") ? p.Name : "@" + p.Name;
+                    object val = string.IsNullOrWhiteSpace(p.Value) ? DBNull.Value : p.Value;
+                    cmd.Parameters.AddWithValue(paramName, val);
+                }
+
+                using var reader = await cmd.ExecuteReaderAsync();
+                for (int i = 0; i < reader.FieldCount; i++)
+                {
+                    res.Columns.Add(reader.GetName(i));
+                }
+
+                int rowCount = 0;
+                while (await reader.ReadAsync() && rowCount < 500)
+                {
+                    var row = new Dictionary<string, object?>();
+                    for (int i = 0; i < reader.FieldCount; i++)
+                    {
+                        var val = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                        row[res.Columns[i]] = val;
+                    }
+                    res.Rows.Add(row);
+                    rowCount++;
+                }
+
+                sw.Stop();
+                res.Success = true;
+                res.ElapsedMs = sw.ElapsedMilliseconds;
+                res.Message = $"Executed {safeSpName} in {res.ElapsedMs} ms ({res.Rows.Count} rows returned).";
+                return res;
+            }
+
+            return new SpExecuteResultDto { Success = false, Message = "SQL Connection unavailable." };
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            return new SpExecuteResultDto
+            {
+                Success = false,
+                ElapsedMs = sw.ElapsedMilliseconds,
+                Message = ex.Message
+            };
+        }
+    }
 }

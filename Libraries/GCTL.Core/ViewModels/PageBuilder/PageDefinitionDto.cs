@@ -1,4 +1,4 @@
-﻿namespace GCTL.Core.ViewModels.PageBuilder;
+namespace GCTL.Core.ViewModels.PageBuilder;
 
 public class PageDefinitionDto
 {
@@ -29,6 +29,47 @@ public class PageFieldDto
     public bool IsSortable { get; set; } = true;
     public string? LookupUrl { get; set; }
     public string? QuickAddUrl { get; set; }
+    public bool ShowQuickAddPlus { get; set; }
+    public int ColWidth { get; set; } = 6; // Bootstrap 1-12
+    public int HeightPx { get; set; } = 36;
+}
+
+public class PageTableInfoDto
+{
+    public string TableName { get; set; } = string.Empty;
+    public bool HasScreen { get; set; }
+    public string? ScreenName { get; set; }
+    public int ColumnCount { get; set; }
+}
+
+public class SpInfoDto
+{
+    public string SchemaName { get; set; } = "dbo";
+    public string ProcedureName { get; set; } = string.Empty;
+    public string FullName => $"{SchemaName}.{ProcedureName}";
+}
+
+public class SpParameterDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string DataType { get; set; } = string.Empty;
+    public bool IsOutput { get; set; }
+    public string? Value { get; set; }
+}
+
+public class SpExecuteRequestDto
+{
+    public string ProcedureName { get; set; } = string.Empty;
+    public List<SpParameterDto> Parameters { get; set; } = new();
+}
+
+public class SpExecuteResultDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public long ElapsedMs { get; set; }
+    public List<string> Columns { get; set; } = new();
+    public List<Dictionary<string, object?>> Rows { get; set; } = new();
 }
 
 public class PageJoinDto
