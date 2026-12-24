@@ -352,14 +352,66 @@
                         <th>Join Table</th>
                         <th style="width:70px;">Alias</th>
                         <th>Foreign Column</th>
-                        <th>Select Column</th>
+                        <th style="min-width:190px;">Select Columns (Multi)</th>
                         <th>Display Alias</th>
+                        <th class="text-center">Grid</th>
                         <th></th>
                     </tr>
                 </thead>
                 <tbody></tbody>
             </table>
             <pre id="joinSqlPreview" class="bg-light border rounded p-2 small mb-0 text-secondary" style="display:none;"></pre>
+        </div>
+    </div>
+
+    <!-- Calculated & Combined Columns -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-calculator me-1 text-info"></i>3B. Calculated &amp; Combined Columns (Grid + SP / LINQ)</h6>
+                <small class="text-muted">দুই বা ততোধিক কলাম যোগ/বিয়োগ/গুণ/ভাগ বা একসাথে Combine করে নতুন কলাম হিসেবে গ্রিডে দেখান</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 pb-grid-toolbar">
+                <div style="min-width:140px;">
+                    <select id="calcCol1" class="form-select form-select-sm custom-select-single" data-placeholder="Column 1"></select>
+                </div>
+                <div style="min-width:130px;">
+                    <select id="calcOp" class="form-select form-select-sm custom-select-single" data-placeholder="Operation">
+                        <option value="CONCAT">Combine (A + ' ' + B)</option>
+                        <option value="+">Add (A + B)</option>
+                        <option value="-">Subtract (A - B)</option>
+                        <option value="*">Multiply (A * B)</option>
+                        <option value="/">Divide (A / B)</option>
+                    </select>
+                </div>
+                <div style="min-width:140px;">
+                    <select id="calcCol2" class="form-select form-select-sm custom-select-single" data-placeholder="Column 2"></select>
+                </div>
+                <button type="button" id="btnQuickAddCalc" class="btn btn-outline-info btn-sm">
+                    <i class="fas fa-plus me-1"></i> Build &amp; Add
+                </button>
+                <button type="button" id="btnAddComputedCol" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-code me-1"></i> Custom Formula
+                </button>
+            </div>
+        </div>
+        <div class="card-body table-responsive p-2">
+            <table class="table table-sm table-bordered align-middle mb-0" id="computedColsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Alias (ColumnName)</th>
+                        <th>Grid Label</th>
+                        <th style="width:130px;">Data Type</th>
+                        <th>SQL Expression (e.g. ISNULL(t.[Qty],0)*ISNULL(t.[Price],0))</th>
+                        <th>LINQ Expression (optional)</th>
+                        <th class="text-center">Grid</th>
+                        <th style="width:85px;">Head</th>
+                        <th style="width:85px;">Body</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
         </div>
     </div>
 

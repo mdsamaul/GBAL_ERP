@@ -310,11 +310,23 @@ public class PageBuilderService : IPageBuilderService
         foreach (var join in definition.Joins)
         {
             if (!IsValidIdentifier(join.JoinTable) || !IsValidIdentifier(join.Alias) ||
-                !IsValidIdentifier(join.LocalColumn) || !IsValidIdentifier(join.ForeignColumn) ||
-                !IsValidIdentifier(join.SelectColumn) || !IsValidIdentifier(join.SelectAlias))
+                !IsValidIdentifier(join.LocalColumn) || !IsValidIdentifier(join.ForeignColumn))
             {
-                return Fail("All Join table, alias, and column names must be valid SQL identifiers.");
+                return Fail("All Join table, alias, and key column names must be valid SQL identifiers.");
             }
+            foreach (var (col, alias) in GetJoinOutputColumns(join))
+            {
+                if (!IsValidIdentifier(col) || !IsValidIdentifier(alias))
+                    return Fail($"Invalid join select column or alias: {col}");
+            }
+        }
+
+        foreach (var comp in definition.ComputedColumns)
+        {
+            if (!IsValidIdentifier(comp.ColumnName))
+                return Fail($"Invalid calculated/combined column name: {comp.ColumnName}");
+            if (!IsSafeSqlExpression(comp.SqlExpression))
+                return Fail($"Invalid SQL expression on '{comp.ColumnName}'.");
         }
 
         var module = definition.ModuleName.Trim();
@@ -330,11 +342,11 @@ public class PageBuilderService : IPageBuilderService
             SqlScript = tableSql
                 + Environment.NewLine
                 + BuildIndexingSql(definition.TableName, pk, definition.Fields, definition.Joins),
-            StoredProcedureScript = BuildStoredProcedureSql(module, definition.TableName, pk, definition.Fields, definition.Joins),
+            StoredProcedureScript = BuildStoredProcedureSql(module, definition.TableName, pk, definition.Fields, definition.Joins, definition.ComputedColumns),
             EntityCode = BuildEntityCode(entityName, definition.Fields),
-            ViewModelCode = BuildViewModelCode(module, definition.Fields, definition.Joins),
+            ViewModelCode = BuildViewModelCode(module, definition.Fields, definition.Joins, definition.ComputedColumns),
             InterfaceCode = BuildInterfaceCode(module),
-            ServiceCode = BuildServiceCode(module, entityName, pk, definition.Fields, definition.Joins, definition.QueryMode, definition.StoredProcedureName),
+            ServiceCode = BuildServiceCode(module, entityName, pk, definition.Fields, definition.Joins, definition.ComputedColumns, definition.QueryMode, definition.StoredProcedureName),
             ControllerCode = BuildControllerCode(module, pageTitle),
             IndexViewCode = BuildIndexViewCode(module, pageTitle, definition.GridPosition),
             SetupViewCode = BuildSetupViewCode(module, definition.Fields),
@@ -612,7 +624,8 @@ public class PageBuilderService : IPageBuilderService
         string tableName,
         string pk,
         List<PageFieldDto> fields,
-        List<PageJoinDto> joins)
+        List<PageJoinDto> joins,
+        List<PageComputedColumnDto>? computedColumns = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"CREATE OR ALTER PROCEDURE [dbo].[usp_{module}_GetPaginated]");
@@ -633,7 +646,17 @@ public class PageBuilderService : IPageBuilderService
         }
         foreach (var j in joins)
         {
-            sb.AppendLine($"           {j.Alias}.[{j.SelectColumn}] AS [{j.SelectAlias}],");
+            foreach (var (col, alias) in GetJoinOutputColumns(j))
+            {
+                sb.AppendLine($"           {j.Alias}.[{col}] AS [{alias}],");
+            }
+        }
+        if (computedColumns != null)
+        {
+            foreach (var c in computedColumns.Where(x => !string.IsNullOrWhiteSpace(x.ColumnName) && !string.IsNullOrWhiteSpace(x.SqlExpression)))
+            {
+                sb.AppendLine($"           ({c.SqlExpression}) AS [{c.ColumnName}],");
+            }
         }
         sb.AppendLine("           t.[LUser], t.[LDate], COUNT(1) OVER() AS TotalRecords");
         sb.AppendLine($"    FROM [dbo].[{tableName}] t");
@@ -688,7 +711,7 @@ public class PageBuilderService : IPageBuilderService
         return sb.ToString();
     }
 
-    private static string BuildViewModelCode(string module, List<PageFieldDto> fields, List<PageJoinDto> joins)
+    private static string BuildViewModelCode(string module, List<PageFieldDto> fields, List<PageJoinDto> joins, List<PageComputedColumnDto>? computedColumns = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine("namespace GCTL.Core.ViewModels." + module + ";");
@@ -701,7 +724,17 @@ public class PageBuilderService : IPageBuilderService
         }
         foreach (var j in joins)
         {
-            sb.AppendLine($"    public string? {j.SelectAlias} {{ get; set; }}");
+            foreach (var (_, alias) in GetJoinOutputColumns(j))
+            {
+                sb.AppendLine($"    public string? {alias} {{ get; set; }}");
+            }
+        }
+        if (computedColumns != null)
+        {
+            foreach (var c in computedColumns.Where(x => !string.IsNullOrWhiteSpace(x.ColumnName)))
+            {
+                sb.AppendLine($"    public {MapCSharpType(c.DataType, false)} {c.ColumnName} {{ get; set; }}");
+            }
         }
         sb.AppendLine("}");
         return sb.ToString();
@@ -729,6 +762,7 @@ public interface I{module}Service
         string pk,
         List<PageFieldDto> fields,
         List<PageJoinDto> joins,
+        List<PageComputedColumnDto> computedColumns,
         string queryMode,
         string? customSpName)
     {
@@ -747,17 +781,25 @@ public interface I{module}Service
                 var j = joins[i];
                 var jEntity = ToPascalCase(j.JoinTable);
                 var alias = string.IsNullOrWhiteSpace(j.Alias) ? $"j{i + 1}" : j.Alias;
+                var outCols = GetJoinOutputColumns(j).ToList();
                 if (string.Equals(j.JoinType, "INNER JOIN", StringComparison.OrdinalIgnoreCase))
                 {
                     joinLines.AppendLine($"            join {alias} in _context.Set<{jEntity}>().AsNoTracking() on t.{j.LocalColumn} equals {alias}.{j.ForeignColumn}");
-                    selectLines.AppendLine($"            {j.SelectAlias} = {alias}.{j.SelectColumn},");
+                    foreach (var (col, outAlias) in outCols)
+                        selectLines.AppendLine($"            {outAlias} = {alias}.{col},");
                 }
                 else
                 {
                     joinLines.AppendLine($"            join {alias}Tmp in _context.Set<{jEntity}>().AsNoTracking() on t.{j.LocalColumn} equals {alias}Tmp.{j.ForeignColumn} into {alias}Grp");
                     joinLines.AppendLine($"            from {alias} in {alias}Grp.DefaultIfEmpty()");
-                    selectLines.AppendLine($"            {j.SelectAlias} = {alias} != null ? {alias}.{j.SelectColumn} : null,");
+                    foreach (var (col, outAlias) in outCols)
+                        selectLines.AppendLine($"            {outAlias} = {alias} != null ? {alias}.{col} : null,");
                 }
+            }
+            foreach (var c in computedColumns.Where(x => !string.IsNullOrWhiteSpace(x.ColumnName)))
+            {
+                var linqExpr = !string.IsNullOrWhiteSpace(c.LinqExpression) ? c.LinqExpression : "null /* TODO: LINQ expression */";
+                selectLines.AppendLine($"            {c.ColumnName} = {linqExpr},");
             }
 
             var firstText = fields.FirstOrDefault(f => f.IsSearchable && f.SqlType.StartsWith("nvarchar", StringComparison.OrdinalIgnoreCase));
@@ -1048,8 +1090,18 @@ public class {module}Controller : BaseController
         sb.AppendLine($"            <th class=\"{MapAlignClass(def.PkHeadAlign)}\">{pk}</th>");
         foreach (var f in def.Fields.Where(x => x.ShowInGrid))
             sb.AppendLine($"            <th class=\"{MapAlignClass(f.GridHeadAlign)}\">{f.Label}</th>");
-        foreach (var j in def.Joins)
-            sb.AppendLine($"            <th class=\"{headAlign}\">{j.SelectAlias}</th>");
+        foreach (var j in def.Joins.Where(x => x.ShowInGrid))
+        {
+            foreach (var (_, alias) in GetJoinOutputColumns(j))
+            {
+                sb.AppendLine($"            <th class=\"{headAlign}\">{alias}</th>");
+            }
+        }
+        foreach (var c in def.ComputedColumns.Where(x => x.ShowInGrid && !string.IsNullOrWhiteSpace(x.ColumnName)))
+        {
+            var hdr = string.IsNullOrWhiteSpace(c.Label) ? c.ColumnName : c.Label;
+            sb.AppendLine($"            <th class=\"{MapAlignClass(c.GridHeadAlign)}\">{hdr}</th>");
+        }
         sb.AppendLine("        </tr></thead>");
         sb.AppendLine("    </table>");
         sb.AppendLine("</div>");
@@ -1075,10 +1127,18 @@ public class {module}Controller : BaseController
             var prop = char.ToLowerInvariant(f.ColumnName[0]) + f.ColumnName[1..];
             cols.Add(MakeColDef(prop, f.GridBodyAlign, f.IsEditLink));
         }
-        foreach (var j in def.Joins)
+        foreach (var j in def.Joins.Where(x => x.ShowInGrid))
         {
-            var prop = char.ToLowerInvariant(j.SelectAlias[0]) + j.SelectAlias[1..];
-            cols.Add($"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{MapAlignClass(def.GridBodyAlign)}'); }} }}");
+            foreach (var (_, alias) in GetJoinOutputColumns(j))
+            {
+                var prop = char.ToLowerInvariant(alias[0]) + alias[1..];
+                cols.Add($"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{MapAlignClass(def.GridBodyAlign)}'); }} }}");
+            }
+        }
+        foreach (var c in def.ComputedColumns.Where(x => x.ShowInGrid && !string.IsNullOrWhiteSpace(x.ColumnName)))
+        {
+            var prop = char.ToLowerInvariant(c.ColumnName[0]) + c.ColumnName[1..];
+            cols.Add($"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{MapAlignClass(c.GridBodyAlign)}'); }} }}");
         }
 
         var populateLines = new StringBuilder();
@@ -1137,6 +1197,44 @@ public class {module}Controller : BaseController
 
     private static bool IsValidIdentifier(string? value)
         => !string.IsNullOrWhiteSpace(value) && SafeIdentifier.IsMatch(value.Trim());
+
+    private static string joinTableOrEmpty(string? s) => s?.Trim() ?? string.Empty;
+
+    private static bool IsSafeSqlExpression(string? expr)
+    {
+        if (string.IsNullOrWhiteSpace(expr)) return false;
+        if (expr.Contains(';') || expr.Contains("--") || expr.Contains("/*")) return false;
+        return !Regex.IsMatch(expr, @"\b(DROP|DELETE|UPDATE|INSERT|ALTER|CREATE|EXEC|EXECUTE|TRUNCATE|MERGE)\b", RegexOptions.IgnoreCase);
+    }
+
+    private static IEnumerable<(string ColName, string Alias)> GetJoinOutputColumns(PageJoinDto j)
+    {
+        var cols = j.SelectColumns?.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (cols != null && cols.Count > 0)
+        {
+            if (cols.Count == 1 && !string.IsNullOrWhiteSpace(j.SelectAlias))
+            {
+                yield return (cols[0].Trim(), j.SelectAlias.Trim());
+            }
+            else
+            {
+                foreach (var c in cols)
+                {
+                    var alias = (string.Equals(c, j.SelectColumn, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(j.SelectAlias))
+                        ? j.SelectAlias.Trim()
+                        : c.Trim();
+                    yield return (c.Trim(), alias);
+                }
+            }
+            yield break;
+        }
+
+        if (!string.IsNullOrWhiteSpace(j.SelectColumn))
+        {
+            var alias = string.IsNullOrWhiteSpace(j.SelectAlias) ? j.SelectColumn.Trim() : j.SelectAlias.Trim();
+            yield return (j.SelectColumn.Trim(), alias);
+        }
+    }
 
     private static string MapCSharpType(string sqlType, bool isRequired)
     {
@@ -1374,17 +1472,27 @@ public class {module}Controller : BaseController
 
         foreach (var j in definition.Joins)
         {
-            if (!IsValidIdentifier(j.JoinTable) || !IsValidIdentifier(j.Alias) ||
-                !IsValidIdentifier(j.LocalColumn) || !IsValidIdentifier(j.ForeignColumn) ||
-                !IsValidIdentifier(j.SelectColumn) || !IsValidIdentifier(j.SelectAlias))
+            if (!IsValidIdentifier(joinTableOrEmpty(j.JoinTable)) || !IsValidIdentifier(j.Alias) ||
+                !IsValidIdentifier(j.LocalColumn) || !IsValidIdentifier(j.ForeignColumn))
             {
-                return (false, "All Join table, alias, and column names must be valid.", string.Empty, string.Empty, string.Empty);
+                return (false, "All Join table, alias, and key column names must be valid.", string.Empty, string.Empty, string.Empty);
             }
+            foreach (var (col, alias) in GetJoinOutputColumns(j))
+            {
+                if (!IsValidIdentifier(col) || !IsValidIdentifier(alias))
+                    return (false, $"Invalid join select column: {col}", string.Empty, string.Empty, string.Empty);
+            }
+        }
+
+        foreach (var c in definition.ComputedColumns)
+        {
+            if (!IsValidIdentifier(c.ColumnName) || !IsSafeSqlExpression(c.SqlExpression))
+                return (false, $"Invalid computed column '{c.ColumnName}'.", string.Empty, string.Empty, string.Empty);
         }
 
         var module = definition.ModuleName.Trim();
         var spName = $"dbo.usp_{module}_GetPaginated";
-        var spSql = BuildStoredProcedureSql(module, definition.TableName.Trim(), pk, definition.Fields, definition.Joins);
+        var spSql = BuildStoredProcedureSql(module, definition.TableName.Trim(), pk, definition.Fields, definition.Joins, definition.ComputedColumns);
         var indexSql = BuildIndexingSql(definition.TableName.Trim(), pk, definition.Fields, definition.Joins);
 
         try

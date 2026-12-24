@@ -32,6 +32,7 @@ public class PageDefinitionDto : BaseViewModel
 
     public List<PageFieldDto> Fields { get; set; } = new();
     public List<PageJoinDto> Joins { get; set; } = new();
+    public List<PageComputedColumnDto> ComputedColumns { get; set; } = new();
 }
 
 public class PageFieldDto
@@ -111,6 +112,20 @@ public class PageJoinDto
     public string ForeignColumn { get; set; } = string.Empty;
     public string SelectColumn { get; set; } = string.Empty;
     public string SelectAlias { get; set; } = string.Empty;
+    public List<string> SelectColumns { get; set; } = new();
+    public bool ShowInGrid { get; set; } = true;
+}
+
+public class PageComputedColumnDto
+{
+    public string ColumnName { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string DataType { get; set; } = "nvarchar(250)"; // nvarchar(250), decimal(18,2), int
+    public string SqlExpression { get; set; } = string.Empty;
+    public string? LinqExpression { get; set; }
+    public bool ShowInGrid { get; set; } = true;
+    public string GridHeadAlign { get; set; } = "left";
+    public string GridBodyAlign { get; set; } = "left";
 }
 
 public class PageGenerateResultDto
