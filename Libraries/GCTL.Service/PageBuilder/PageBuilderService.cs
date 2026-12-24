@@ -322,11 +322,12 @@ public class PageBuilderService : IPageBuilderService
         var pageTitle = string.IsNullOrWhiteSpace(definition.PageTitle) ? module : definition.PageTitle.Trim();
         var entityName = ToPascalCase(definition.TableName);
 
+        var tableSql = await BuildCreateOrAlterTableSqlAsync(definition.TableName, pk, definition.Fields);
         var result = new PageGenerateResultDto
         {
             Success = true,
             Message = "Page code & SQL generated successfully.",
-            SqlScript = BuildCreateTableSql(definition.TableName, pk, definition.Fields)
+            SqlScript = tableSql
                 + Environment.NewLine
                 + BuildIndexingSql(definition.TableName, pk, definition.Fields, definition.Joins),
             StoredProcedureScript = BuildStoredProcedureSql(module, definition.TableName, pk, definition.Fields, definition.Joins),
@@ -448,6 +449,105 @@ public class PageBuilderService : IPageBuilderService
         sb.AppendLine("        [ModifyDate] DATETIME NULL");
         sb.AppendLine("    );");
         sb.AppendLine("END");
+        return sb.ToString();
+    }
+
+    private async Task<string> BuildCreateOrAlterTableSqlAsync(string tableName, string pk, List<PageFieldDto> fields)
+    {
+        var existingCols = new Dictionary<string, (string SqlType, bool IsNullable)>(StringComparer.OrdinalIgnoreCase);
+        bool tableExists = false;
+
+        using (var conn = _dapperContext.CreateConnection())
+        {
+            if (conn is SqlConnection sqlConn)
+            {
+                await sqlConn.OpenAsync();
+                using var existsCmd = sqlConn.CreateCommand();
+                existsCmd.CommandText = "SELECT COUNT(1) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = @TableName AND TABLE_TYPE = 'BASE TABLE'";
+                existsCmd.Parameters.Add(new SqlParameter("@TableName", SqlDbType.NVarChar, 128) { Value = tableName });
+                tableExists = Convert.ToInt32(await existsCmd.ExecuteScalarAsync()) > 0;
+
+                if (tableExists)
+                {
+                    using var colCmd = sqlConn.CreateCommand();
+                    colCmd.CommandText = @"
+                        SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE
+                        FROM INFORMATION_SCHEMA.COLUMNS
+                        WHERE TABLE_NAME = @TableName";
+                    colCmd.Parameters.Add(new SqlParameter("@TableName", SqlDbType.NVarChar, 128) { Value = tableName });
+                    using var reader = await colCmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                    {
+                        var colName = reader.GetString(0);
+                        var dt = reader.GetString(1).ToLowerInvariant();
+                        var maxLen = reader.IsDBNull(2) ? (int?)null : reader.GetInt32(2);
+                        var prec = reader.IsDBNull(3) ? (byte?)null : reader.GetByte(3);
+                        var scale = reader.IsDBNull(4) ? (int?)null : reader.GetInt32(4);
+                        var isNull = string.Equals(reader.GetString(5), "YES", StringComparison.OrdinalIgnoreCase);
+
+                        var fullType = dt switch
+                        {
+                            "nvarchar" or "varchar" => maxLen == -1 ? $"{dt}(max)" : $"{dt}({maxLen})",
+                            "decimal" or "numeric" => $"{dt}({prec ?? 18},{scale ?? 2})",
+                            _ => dt
+                        };
+                        existingCols[colName] = (fullType, isNull);
+                    }
+                }
+            }
+        }
+
+        if (!tableExists)
+        {
+            return BuildCreateTableSql(tableName, pk, fields);
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"-- ALTER TABLE [dbo].[{tableName}]");
+        foreach (var f in fields)
+        {
+            if (string.Equals(f.ColumnName, pk, StringComparison.OrdinalIgnoreCase)) continue;
+            var nullable = f.IsRequired ? "NOT NULL" : "NULL";
+
+            if (!existingCols.TryGetValue(f.ColumnName, out var cur))
+            {
+                if (f.IsRequired)
+                {
+                    var defVal = f.SqlType.ToLowerInvariant() switch
+                    {
+                        "int" or "decimal(18,2)" or "bit" => "0",
+                        "datetime" => "GETDATE()",
+                        _ => "N''"
+                    };
+                    sb.AppendLine($"ALTER TABLE [dbo].[{tableName}] ADD [{f.ColumnName}] {f.SqlType} NOT NULL CONSTRAINT [DF_{tableName}_{f.ColumnName}] DEFAULT ({defVal});");
+                }
+                else
+                {
+                    sb.AppendLine($"ALTER TABLE [dbo].[{tableName}] ADD [{f.ColumnName}] {f.SqlType} NULL;");
+                }
+            }
+            else if (!string.Equals(cur.SqlType, f.SqlType, StringComparison.OrdinalIgnoreCase) || cur.IsNullable == f.IsRequired)
+            {
+                sb.AppendLine($"ALTER TABLE [dbo].[{tableName}] ALTER COLUMN [{f.ColumnName}] {f.SqlType} {nullable};");
+            }
+        }
+
+        var auditCols = new (string Name, string Type)[]
+        {
+            ("LUser", "NVARCHAR(50)"),
+            ("LDate", "DATETIME"),
+            ("LIP", "NVARCHAR(50)"),
+            ("LMAC", "NVARCHAR(50)"),
+            ("ModifyDate", "DATETIME")
+        };
+        foreach (var (name, type) in auditCols)
+        {
+            if (!existingCols.ContainsKey(name))
+            {
+                sb.AppendLine($"ALTER TABLE [dbo].[{tableName}] ADD [{name}] {type} NULL;");
+            }
+        }
+
         return sb.ToString();
     }
 
@@ -1299,6 +1399,48 @@ public class {module}Controller : BaseController
         catch (Exception ex)
         {
             return (false, ex.Message, spName, spSql, indexSql);
+        }
+    }
+
+    public async Task<(bool Success, string Message, string AlterSql)> AlterTableAsync(
+        PageDefinitionDto definition,
+        bool allowWriteAndSql)
+    {
+        if (!allowWriteAndSql)
+            return (false, "Executing ALTER TABLE is only permitted in Development environment.", string.Empty);
+
+        if (!IsValidIdentifier(definition.TableName))
+            return (false, "Table Name must be a valid SQL identifier.", string.Empty);
+
+        var pk = string.IsNullOrWhiteSpace(definition.PrimaryKeyColumn) ? "AutoId" : definition.PrimaryKeyColumn.Trim();
+        if (!IsValidIdentifier(pk))
+            return (false, "Primary Key Column must be a valid SQL identifier.", string.Empty);
+
+        foreach (var field in definition.Fields)
+        {
+            if (!IsValidIdentifier(field.ColumnName))
+                return (false, $"Invalid column name: {field.ColumnName}", string.Empty);
+            if (!AllowedSqlTypes.Contains(field.SqlType))
+                return (false, $"Unsupported SQL type '{field.SqlType}' on column '{field.ColumnName}'.", string.Empty);
+        }
+
+        var alterSql = await BuildCreateOrAlterTableSqlAsync(definition.TableName.Trim(), pk, definition.Fields);
+        var indexSql = BuildIndexingSql(definition.TableName.Trim(), pk, definition.Fields, definition.Joins);
+        var combined = (alterSql + Environment.NewLine + indexSql).Trim();
+
+        if (string.IsNullOrWhiteSpace(combined) || combined.StartsWith("-- ALTER TABLE") && !combined.Contains("ALTER TABLE [dbo].", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(indexSql))
+        {
+            return (true, $"Table [{definition.TableName}] is already up to date (no column changes detected).", combined);
+        }
+
+        try
+        {
+            await ExecuteSqlBatchAsync(combined);
+            return (true, $"Table [{definition.TableName}] altered & synced in database successfully.", combined);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message, combined);
         }
     }
 }

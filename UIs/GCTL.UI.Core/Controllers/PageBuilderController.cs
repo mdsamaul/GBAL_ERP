@@ -157,6 +157,16 @@ public class PageBuilderController : BaseController
     }
 
     [HttpPost]
+    public async Task<IActionResult> AlterTable([FromBody] PageDefinitionDto definition)
+    {
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var (success, message, alterSql) = await _builderService.AlterTableAsync(definition, _environment.IsDevelopment());
+        return Json(new { success, message, alterSql });
+    }
+
+    [HttpPost]
     public async Task<IActionResult> ExecuteStoredProcedure([FromBody] SpExecuteRequestDto request)
     {
         if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
