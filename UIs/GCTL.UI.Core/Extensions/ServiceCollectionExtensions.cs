@@ -14,6 +14,7 @@ using GCTL.Service.HolidayLIst;
 using GCTL.Service.Services;
 using GCTL.Service.HrmEmployees2;
 using GCTL.Service.ManageNoticeEntries;
+using GCTL.Service.MasterPageBuilder;
 using GCTL.Service.Menu;
 using GCTL.Service.MenuBreadcrumbs;
 using GCTL.Service.MenuTab;
@@ -61,6 +62,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMenuBreadcrumbService, MenuBreadcrumbService>();
         services.AddScoped<IUserLogPageService, UserLogPageService>();
         services.AddScoped<IManageNoticeService, ManageNoticeService>();
+        services.AddScoped<IMasterPageBuilderService, MasterPageBuilderService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IholidayListService, HolidayListService>();
         services.AddScoped<IEmailService, EmailService>();

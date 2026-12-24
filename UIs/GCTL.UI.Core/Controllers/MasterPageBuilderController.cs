@@ -1,0 +1,70 @@
+using GCTL.Core.ViewModels.MasterPageBuilder;
+using GCTL.Service.MasterPageBuilder;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace GCTL.UI.Core.Controllers;
+
+[Authorize]
+public class MasterPageBuilderController : BaseController
+{
+    private readonly IMasterPageBuilderService _builderService;
+    private readonly IWebHostEnvironment _environment;
+
+    public MasterPageBuilderController(
+        IMasterPageBuilderService builderService,
+        IWebHostEnvironment environment)
+    {
+        _builderService = builderService;
+        _environment = environment;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        if (!User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+        {
+            return RedirectToAction("AccessDenied", "Account");
+        }
+
+        ViewData["Title"] = "Master Page Builder";
+        ViewBag.Tables = await _builderService.GetDatabaseTablesAsync();
+        var parents = await _builderService.GetParentMenusAsync();
+        ViewBag.ParentMenus = new SelectList(
+            parents.Select(p => new { Id = p.MenuId, Name = p.Title }).Prepend(new { Id = "0", Name = "-- Root Menu --" }),
+            "Id", "Name");
+        ViewBag.IsDevelopment = _environment.IsDevelopment();
+
+        return View(new MasterPageDefinitionDto
+        {
+            Fields =
+            [
+                new MasterPageFieldDto { ColumnName = "Name", Label = "Name", SqlType = "nvarchar(150)", InputType = "Text", IsRequired = true, ShowInGrid = true, IsSearchable = true, IsSortable = true }
+            ]
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetTableColumns(string tableName)
+    {
+        var cols = await _builderService.GetTableColumnsAsync(tableName);
+        return Json(cols);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Generate([FromBody] MasterPageDefinitionDto definition)
+    {
+        if (!User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+        {
+            return Forbid();
+        }
+
+        var result = await _builderService.GenerateAsync(
+            definition,
+            _environment.ContentRootPath,
+            _environment.IsDevelopment());
+
+        return Json(result);
+    }
+}

@@ -1,0 +1,626 @@
+using System.Data;
+using System.Text;
+using System.Text.RegularExpressions;
+using GCTL.Core.ViewModels.MasterPageBuilder;
+using GCTL.Data.Context;
+using GCTL.Data.DapperContext;
+using GCTL.Data.Models;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace GCTL.Service.MasterPageBuilder;
+
+public class MasterPageBuilderService : IMasterPageBuilderService
+{
+    private static readonly Regex SafeIdentifier = new(@"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled);
+    private static readonly HashSet<string> AllowedSqlTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "nvarchar(50)", "nvarchar(100)", "nvarchar(150)", "nvarchar(250)",
+        "nvarchar(500)", "nvarchar(max)", "int", "decimal(18,2)", "bit", "datetime"
+    };
+
+    private readonly DapperContext _dapperContext;
+    private readonly GctlHrmContext _context;
+
+    public MasterPageBuilderService(DapperContext dapperContext, GctlHrmContext context)
+    {
+        _dapperContext = dapperContext;
+        _context = context;
+    }
+
+    public async Task<List<string>> GetDatabaseTablesAsync()
+    {
+        var tables = new List<string>();
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME";
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+        return tables;
+    }
+
+    public async Task<List<string>> GetTableColumnsAsync(string tableName)
+    {
+        var columns = new List<string>();
+        if (!IsValidIdentifier(tableName))
+        {
+            return columns;
+        }
+
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @TableName ORDER BY ORDINAL_POSITION";
+            cmd.Parameters.Add(new SqlParameter("@TableName", SqlDbType.NVarChar, 128) { Value = tableName });
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                columns.Add(reader.GetString(0));
+            }
+        }
+        return columns;
+    }
+
+    public async Task<List<(string MenuId, string Title)>> GetParentMenusAsync()
+    {
+        var items = await _context.CoreMenuTabs
+            .AsNoTracking()
+            .Where(m => m.IsActive && string.IsNullOrEmpty(m.ControllerName))
+            .OrderBy(m => m.OrderBy)
+            .Select(m => new { m.MenuId, m.Title })
+            .ToListAsync();
+
+        return items
+            .Where(x => !string.IsNullOrWhiteSpace(x.MenuId))
+            .Select(x => (x.MenuId!, x.Title))
+            .ToList();
+    }
+
+    public async Task<MasterPageGenerateResultDto> GenerateAsync(
+        MasterPageDefinitionDto definition,
+        string contentRootPath,
+        bool allowWriteAndSql)
+    {
+        if (!IsValidIdentifier(definition.ModuleName))
+            return Fail("Module Name must start with a letter/underscore and contain only letters, digits, or underscores.");
+
+        if (!IsValidIdentifier(definition.TableName))
+            return Fail("Table Name must be a valid SQL identifier.");
+
+        var pk = string.IsNullOrWhiteSpace(definition.PrimaryKeyColumn) ? "AutoId" : definition.PrimaryKeyColumn.Trim();
+        if (!IsValidIdentifier(pk))
+            return Fail("Primary Key Column must be a valid SQL identifier.");
+
+        if (definition.Fields.Count == 0)
+            return Fail("Add at least one field to generate the Master Page.");
+
+        foreach (var field in definition.Fields)
+        {
+            if (!IsValidIdentifier(field.ColumnName))
+                return Fail($"Invalid column name: {field.ColumnName}");
+            if (!AllowedSqlTypes.Contains(field.SqlType))
+                return Fail($"Unsupported SQL type '{field.SqlType}' on column '{field.ColumnName}'.");
+        }
+
+        foreach (var join in definition.Joins)
+        {
+            if (!IsValidIdentifier(join.JoinTable) || !IsValidIdentifier(join.Alias) ||
+                !IsValidIdentifier(join.LocalColumn) || !IsValidIdentifier(join.ForeignColumn) ||
+                !IsValidIdentifier(join.SelectColumn) || !IsValidIdentifier(join.SelectAlias))
+            {
+                return Fail("All Join table, alias, and column names must be valid SQL identifiers.");
+            }
+        }
+
+        var module = definition.ModuleName.Trim();
+        var camelModule = char.ToLowerInvariant(module[0]) + module[1..];
+        var pageTitle = string.IsNullOrWhiteSpace(definition.PageTitle) ? module : definition.PageTitle.Trim();
+        var entityName = ToPascalCase(definition.TableName);
+
+        var result = new MasterPageGenerateResultDto
+        {
+            Success = true,
+            Message = "Master Page code & SQL generated successfully.",
+            SqlScript = BuildCreateTableSql(definition.TableName, pk, definition.Fields),
+            StoredProcedureScript = BuildStoredProcedureSql(module, definition.TableName, pk, definition.Fields, definition.Joins),
+            EntityCode = BuildEntityCode(entityName, definition.Fields),
+            ViewModelCode = BuildViewModelCode(module, definition.Fields, definition.Joins),
+            InterfaceCode = BuildInterfaceCode(module),
+            ServiceCode = BuildServiceCode(module, entityName, pk, definition.Fields),
+            ControllerCode = BuildControllerCode(module, pageTitle),
+            IndexViewCode = BuildIndexViewCode(module, pageTitle),
+            SetupViewCode = BuildSetupViewCode(module, definition.Fields),
+            GridViewCode = BuildGridViewCode(module, pk, definition.Fields, definition.Joins),
+            JsCode = BuildJsCode(module, camelModule, pk, definition.Fields, definition.Joins)
+        };
+
+        if (definition.ExecuteSqlOnDb)
+        {
+            if (!allowWriteAndSql)
+                return Fail("Executing generated SQL from the UI is only permitted in Development environment.");
+
+            await ExecuteSqlBatchAsync(result.SqlScript);
+            await ExecuteSqlBatchAsync(result.StoredProcedureScript);
+        }
+
+        if (definition.CreateMenu)
+        {
+            await EnsureMenuEntryAsync(module, string.IsNullOrWhiteSpace(definition.MenuTitle) ? pageTitle : definition.MenuTitle,
+                definition.MenuParentId ?? "0", definition.MenuIcon, definition.TableName);
+        }
+
+        if (definition.WriteFilesToProject)
+        {
+            if (!allowWriteAndSql)
+                return Fail("Writing generated files to disk from the UI is only permitted in Development environment.");
+
+            var solutionRoot = Path.GetFullPath(Path.Combine(contentRootPath, "..", ".."));
+            var files = new Dictionary<string, string>
+            {
+                [$"Libraries/GCTL.Core/ViewModels/{module}/{module}SetupViewModel.cs"] = result.ViewModelCode,
+                [$"Libraries/GCTL.Service/{module}/I{module}Service.cs"] = result.InterfaceCode,
+                [$"Libraries/GCTL.Service/{module}/{module}Service.cs"] = result.ServiceCode,
+                [$"UIs/GCTL.UI.Core/Controllers/{module}Controller.cs"] = result.ControllerCode,
+                [$"UIs/GCTL.UI.Core/Views/{module}/Index.cshtml"] = result.IndexViewCode,
+                [$"UIs/GCTL.UI.Core/Views/{module}/_Setup.cshtml"] = result.SetupViewCode,
+                [$"UIs/GCTL.UI.Core/Views/{module}/_Grid.cshtml"] = result.GridViewCode,
+                [$"UIs/GCTL.UI.Core/wwwroot/js/pages/{camelModule}.js"] = result.JsCode
+            };
+
+            foreach (var (relPath, content) in files)
+            {
+                var fullPath = Path.GetFullPath(Path.Combine(solutionRoot, relPath));
+                if (!fullPath.StartsWith(solutionRoot, StringComparison.OrdinalIgnoreCase))
+                    return Fail($"Invalid output path: {relPath}");
+
+                Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+                await File.WriteAllTextAsync(fullPath, content, Encoding.UTF8);
+                result.WrittenFiles.Add(relPath);
+            }
+        }
+
+        return result;
+    }
+
+    private async Task ExecuteSqlBatchAsync(string sql)
+    {
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    private async Task EnsureMenuEntryAsync(string module, string title, string parentId, string icon, string tableName)
+    {
+        var exists = await _context.CoreMenuTabs.AnyAsync(m => m.ControllerName == module && m.ViewName == "Index");
+        if (exists) return;
+
+        var maxOrder = await _context.CoreMenuTabs
+            .Where(m => m.ParentId == parentId)
+            .Select(m => (int?)m.OrderBy)
+            .MaxAsync() ?? 0;
+
+        var menuId = $"{(parentId == "0" ? "" : parentId)}{(maxOrder + 1):D2}";
+        _context.CoreMenuTabs.Add(new CoreMenuTab
+        {
+            MenuId = menuId,
+            Title = title,
+            ParentId = string.IsNullOrWhiteSpace(parentId) ? "0" : parentId,
+            OrderBy = maxOrder + 1,
+            ControllerName = module,
+            ViewName = "Index",
+            Icon = string.IsNullOrWhiteSpace(icon) ? "fas fa-layer-group" : icon.Trim(),
+            IsActive = true,
+            TableName = tableName
+        });
+        await _context.SaveChangesAsync();
+    }
+
+    private static string BuildCreateTableSql(string tableName, string pk, List<MasterPageFieldDto> fields)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"IF OBJECT_ID(N'[dbo].[{tableName}]', N'U') IS NULL");
+        sb.AppendLine("BEGIN");
+        sb.AppendLine($"    CREATE TABLE [dbo].[{tableName}] (");
+        sb.AppendLine($"        [{pk}] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,");
+        foreach (var f in fields)
+        {
+            var nullable = f.IsRequired ? "NOT NULL" : "NULL";
+            sb.AppendLine($"        [{f.ColumnName}] {f.SqlType} {nullable},");
+        }
+        sb.AppendLine("        [LUser] NVARCHAR(50) NULL,");
+        sb.AppendLine("        [LDate] DATETIME NULL,");
+        sb.AppendLine("        [LIP] NVARCHAR(50) NULL,");
+        sb.AppendLine("        [LMAC] NVARCHAR(50) NULL,");
+        sb.AppendLine("        [ModifyDate] DATETIME NULL");
+        sb.AppendLine("    );");
+        sb.AppendLine("END");
+        return sb.ToString();
+    }
+
+    private static string BuildStoredProcedureSql(
+        string module,
+        string tableName,
+        string pk,
+        List<MasterPageFieldDto> fields,
+        List<MasterPageJoinDto> joins)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"CREATE OR ALTER PROCEDURE [dbo].[usp_{module}_GetPaginated]");
+        sb.AppendLine("    @SearchTerm NVARCHAR(200) = NULL,");
+        sb.AppendLine("    @PageNumber INT = 1,");
+        sb.AppendLine("    @PageSize INT = 10,");
+        sb.AppendLine($"    @SortColumn NVARCHAR(100) = N'{pk}',");
+        sb.AppendLine("    @SortDirection NVARCHAR(4) = N'DESC'");
+        sb.AppendLine("AS");
+        sb.AppendLine("BEGIN");
+        sb.AppendLine("    SET NOCOUNT ON;");
+        sb.AppendLine("    DECLARE @Offset INT = (@PageNumber - 1) * @PageSize;");
+        sb.AppendLine();
+        sb.AppendLine($"    SELECT t.[{pk}],");
+        foreach (var f in fields)
+        {
+            sb.AppendLine($"           t.[{f.ColumnName}],");
+        }
+        foreach (var j in joins)
+        {
+            sb.AppendLine($"           {j.Alias}.[{j.SelectColumn}] AS [{j.SelectAlias}],");
+        }
+        sb.AppendLine("           t.[LUser], t.[LDate], COUNT(1) OVER() AS TotalRecords");
+        sb.AppendLine($"    FROM [dbo].[{tableName}] t");
+        foreach (var j in joins)
+        {
+            var jt = string.Equals(j.JoinType, "INNER JOIN", StringComparison.OrdinalIgnoreCase) ? "INNER JOIN" : "LEFT JOIN";
+            sb.AppendLine($"    {jt} [dbo].[{j.JoinTable}] {j.Alias} ON t.[{j.LocalColumn}] = {j.Alias}.[{j.ForeignColumn}]");
+        }
+
+        var searchable = fields.Where(f => f.IsSearchable).ToList();
+        if (searchable.Count > 0)
+        {
+            sb.AppendLine("    WHERE (@SearchTerm IS NULL OR @SearchTerm = N'' OR (");
+            for (var i = 0; i < searchable.Count; i++)
+            {
+                var orOp = i < searchable.Count - 1 ? " OR" : "";
+                sb.AppendLine($"        CAST(t.[{searchable[i].ColumnName}] AS NVARCHAR(MAX)) LIKE N'%' + @SearchTerm + N'%'{orOp}");
+            }
+            sb.AppendLine("    ))");
+        }
+
+        sb.AppendLine($"    ORDER BY t.[{pk}] DESC");
+        sb.AppendLine("    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;");
+        sb.AppendLine("END");
+        return sb.ToString();
+    }
+
+    private static string BuildEntityCode(string entityName, List<MasterPageFieldDto> fields)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("namespace GCTL.Data.Models;");
+        sb.AppendLine();
+        sb.AppendLine($"public partial class {entityName}");
+        sb.AppendLine("{");
+        sb.AppendLine("    public int AutoId { get; set; }");
+        foreach (var f in fields)
+        {
+            sb.AppendLine($"    public {MapCSharpType(f.SqlType, f.IsRequired)} {f.ColumnName} {{ get; set; }}");
+        }
+        sb.AppendLine("    public string? Luser { get; set; }");
+        sb.AppendLine("    public DateTime? Ldate { get; set; }");
+        sb.AppendLine("    public string? Lip { get; set; }");
+        sb.AppendLine("    public string? Lmac { get; set; }");
+        sb.AppendLine("    public DateTime? ModifyDate { get; set; }");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private static string BuildViewModelCode(string module, List<MasterPageFieldDto> fields, List<MasterPageJoinDto> joins)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("namespace GCTL.Core.ViewModels." + module + ";");
+        sb.AppendLine();
+        sb.AppendLine($"public class {module}SetupViewModel : BaseViewModel");
+        sb.AppendLine("{");
+        foreach (var f in fields)
+        {
+            sb.AppendLine($"    public {MapCSharpType(f.SqlType, f.IsRequired)} {f.ColumnName} {{ get; set; }}");
+        }
+        foreach (var j in joins)
+        {
+            sb.AppendLine($"    public string? {j.SelectAlias} {{ get; set; }}");
+        }
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private static string BuildInterfaceCode(string module)
+    {
+        return $@"using GCTL.Core.ViewModels.{module};
+
+namespace GCTL.Service.{module};
+
+public interface I{module}Service
+{{
+    Task<(List<{module}SetupViewModel> Data, int TotalRecords)> GetPaginatedAsync(string? search, int page, int pageSize, string? sortColumn, string? sortDirection);
+    Task<{module}SetupViewModel?> GetByIdAsync(int id);
+    Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model);
+    Task<(bool Success, string Message)> DeleteAsync(List<int> ids, string? deletedBy, string? ip, string? mac);
+}}
+";
+    }
+
+    private static string BuildServiceCode(string module, string entityName, string pk, List<MasterPageFieldDto> fields)
+    {
+        return $@"using System.Data;
+using Dapper;
+using GCTL.Core.ViewModels.{module};
+using GCTL.Data.DapperContext;
+using Microsoft.Data.SqlClient;
+
+namespace GCTL.Service.{module};
+
+public class {module}Service : I{module}Service
+{{
+    private readonly DapperContext _dapperContext;
+
+    public {module}Service(DapperContext dapperContext)
+    {{
+        _dapperContext = dapperContext;
+    }}
+
+    public async Task<(List<{module}SetupViewModel> Data, int TotalRecords)> GetPaginatedAsync(
+        string? search, int page, int pageSize, string? sortColumn, string? sortDirection)
+    {{
+        using var conn = _dapperContext.CreateConnection();
+        var rows = (await conn.QueryAsync<{module}SetupViewModel>(
+            ""usp_{module}_GetPaginated"",
+            new {{ SearchTerm = search, PageNumber = page, PageSize = pageSize, SortColumn = sortColumn ?? ""{pk}"", SortDirection = sortDirection ?? ""DESC"" }},
+            commandType: CommandType.StoredProcedure)).ToList();
+
+        var total = rows.Count;
+        return (rows, total);
+    }}
+
+    public Task<{module}SetupViewModel?> GetByIdAsync(int id)
+        => Task.FromResult<{module}SetupViewModel?>(new {module}SetupViewModel {{ Id = id }});
+
+    public Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model)
+        => Task.FromResult((true, ""Saved successfully.""));
+
+    public Task<(bool Success, string Message)> DeleteAsync(List<int> ids, string? deletedBy, string? ip, string? mac)
+        => Task.FromResult((true, ""Deleted successfully.""));
+}}
+";
+    }
+
+    private static string BuildControllerCode(string module, string pageTitle)
+    {
+        return $@"using GCTL.Core.ViewModels.{module};
+using GCTL.Service.{module};
+using GCTL.UI.Core.Filters;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GCTL.UI.Core.Controllers;
+
+[Authorize]
+public class {module}Controller : BaseController
+{{
+    private readonly I{module}Service _service;
+
+    public {module}Controller(I{module}Service service)
+    {{
+        _service = service;
+    }}
+
+    [ModulePermission(PermissionType.Page)]
+    public IActionResult Index()
+    {{
+        ViewData[""Title""] = ""{pageTitle}"";
+        return View(new {module}SetupViewModel());
+    }}
+
+    [HttpPost]
+    public async Task<IActionResult> GetPaginatedData(int draw = 1, int start = 0, int length = 10)
+    {{
+        var page = (start / Math.Max(1, length)) + 1;
+        var search = Request.Form[""search[value]""].FirstOrDefault();
+        var (data, total) = await _service.GetPaginatedAsync(search, page, length, null, ""DESC"");
+        return Json(new {{ draw, recordsTotal = total, recordsFiltered = total, data }});
+    }}
+
+    [HttpPost]
+    [ModulePermission(PermissionType.Add)]
+    public async Task<IActionResult> Save({module}SetupViewModel model)
+    {{
+        var (success, message) = await _service.SaveAsync(model);
+        return Json(new {{ isSuccess = success, message }});
+    }}
+
+    [HttpPost]
+    [ModulePermission(PermissionType.Delete)]
+    public async Task<IActionResult> Delete([FromBody] List<int> ids)
+    {{
+        var (success, message) = await _service.DeleteAsync(ids, LoginInfo?.Username, LoginInfo?.IPAddress, LoginInfo?.MacAddress);
+        return Json(new {{ isSuccess = success, message }});
+    }}
+}}
+";
+    }
+
+    private static string BuildIndexViewCode(string module, string pageTitle)
+    {
+        var camel = char.ToLowerInvariant(module[0]) + module[1..];
+        return $@"@model GCTL.Core.ViewModels.{module}.{module}SetupViewModel
+@{{
+    ViewData[""Title""] = ""{pageTitle}"";
+}}
+
+<div class=""container-fluid py-2"">
+    @await Html.PartialAsync(""_Toolbars"", new GCTL.UI.Core.ViewModels.ToobarModel
+    {{
+        Title = ""{pageTitle}"",
+        ShowSave = true, ShowClear = true, ShowDelete = true,
+        SaveBtnClass = ""js-{camel}-save"",
+        ClearBtnClass = ""js-{camel}-clear"",
+        DeleteBtnClass = ""js-{camel}-delete""
+    }})
+    <div class=""row g-3"">
+        <div class=""col-lg-5"">
+            @await Html.PartialAsync(""_Setup"", Model)
+        </div>
+        <div class=""col-lg-7"">
+            @await Html.PartialAsync(""_Grid"")
+        </div>
+    </div>
+    <partial name=""_BottomNavigation"" />
+</div>
+
+@section Scripts {{
+    <script src=""~/js/pages/{camel}.js"" asp-append-version=""true""></script>
+}}
+";
+    }
+
+    private static string BuildSetupViewCode(string module, List<MasterPageFieldDto> fields)
+    {
+        var camel = char.ToLowerInvariant(module[0]) + module[1..];
+        var sb = new StringBuilder();
+        sb.AppendLine($"@model GCTL.Core.ViewModels.{module}.{module}SetupViewModel");
+        sb.AppendLine($"<form id=\"{camel}-form\" class=\"card p-3\">");
+        sb.AppendLine("    <input type=\"hidden\" asp-for=\"Id\" />");
+        foreach (var f in fields)
+        {
+            sb.AppendLine("    <div class=\"mb-2\">");
+            sb.AppendLine($"        <div class=\"d-flex justify-content-between align-items-center\">");
+            sb.AppendLine($"            <label asp-for=\"{f.ColumnName}\" class=\"form-label small fw-semibold\">{f.Label}</label>");
+            if (!string.IsNullOrWhiteSpace(f.QuickAddUrl))
+            {
+                sb.AppendLine($"            <button type=\"button\" class=\"btn btn-link btn-sm p-0 js-quick-add\" data-url=\"{f.QuickAddUrl}\" data-target=\"#{f.ColumnName}\" data-title=\"Add {f.Label}\"><i class=\"fas fa-plus-circle\"></i></button>");
+            }
+            sb.AppendLine("        </div>");
+
+            if (f.InputType == "SingleDropdown" || f.InputType == "MultiDropdown")
+            {
+                var cls = f.InputType == "MultiDropdown" ? "custom-select-multi" : "custom-select-single";
+                var mult = f.InputType == "MultiDropdown" ? " multiple=\"multiple\"" : "";
+                var ajax = !string.IsNullOrWhiteSpace(f.LookupUrl) ? $" data-ajax-url=\"{f.LookupUrl}\" data-page-size=\"10\"" : "";
+                sb.AppendLine($"        <select asp-for=\"{f.ColumnName}\" class=\"form-select form-select-sm {cls}\"{mult}{ajax} data-placeholder=\"Select {f.Label}\"></select>");
+            }
+            else if (f.InputType == "Date")
+            {
+                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm custom-datepicker\" placeholder=\"Select Date\" />");
+            }
+            else if (f.InputType == "Checkbox")
+            {
+                sb.AppendLine($"        <div class=\"form-check\"><input asp-for=\"{f.ColumnName}\" class=\"form-check-input\" type=\"checkbox\" /></div>");
+            }
+            else
+            {
+                sb.AppendLine($"        <input asp-for=\"{f.ColumnName}\" class=\"form-control form-control-sm\" />");
+            }
+            sb.AppendLine("    </div>");
+        }
+        sb.AppendLine("    <partial name=\"_Auditing\" model=\"Model\" />");
+        sb.AppendLine($"    @await Html.PartialAsync(\"_Toolbars\", new GCTL.UI.Core.ViewModels.ToobarModel {{ IsPlain = true, ShowSave = true, ShowClear = true, SaveBtnClass = \"js-{camel}-save\", ClearBtnClass = \"js-{camel}-clear\" }})");
+        sb.AppendLine("</form>");
+        return sb.ToString();
+    }
+
+    private static string BuildGridViewCode(string module, string pk, List<MasterPageFieldDto> fields, List<MasterPageJoinDto> joins)
+    {
+        var camel = char.ToLowerInvariant(module[0]) + module[1..];
+        var sb = new StringBuilder();
+        sb.AppendLine("<div class=\"card p-3\">");
+        sb.AppendLine($"    <table id=\"{camel}-grid\" class=\"table table-sm table-bordered w-100\">");
+        sb.AppendLine("        <thead><tr>");
+        sb.AppendLine($"            <th>{pk}</th>");
+        foreach (var f in fields.Where(x => x.ShowInGrid))
+            sb.AppendLine($"            <th>{f.Label}</th>");
+        foreach (var j in joins)
+            sb.AppendLine($"            <th>{j.SelectAlias}</th>");
+        sb.AppendLine("        </tr></thead>");
+        sb.AppendLine("    </table>");
+        sb.AppendLine("</div>");
+        return sb.ToString();
+    }
+
+    private static string BuildJsCode(string module, string camel, string pk, List<MasterPageFieldDto> fields, List<MasterPageJoinDto> joins)
+    {
+        var cols = new List<string> { $"{{ data: '{char.ToLowerInvariant(pk[0]) + pk[1..]}' }}" };
+        foreach (var f in fields.Where(x => x.ShowInGrid))
+        {
+            var prop = char.ToLowerInvariant(f.ColumnName[0]) + f.ColumnName[1..];
+            cols.Add($"{{ data: '{prop}' }}");
+        }
+        foreach (var j in joins)
+        {
+            var prop = char.ToLowerInvariant(j.SelectAlias[0]) + j.SelectAlias[1..];
+            cols.Add($"{{ data: '{prop}' }}");
+        }
+
+        return $@"$(function () {{
+    var grid = $.baseGrid.init({{
+        gridSelector: '#{camel}-grid',
+        ajaxUrl: '/{module}/GetPaginatedData',
+        ajaxType: 'POST',
+        serverSide: true,
+        pageLength: 10,
+        order: [[0, 'desc']],
+        columns: [{string.Join(", ", cols)}]
+    }});
+
+    $(document).on('click', '.js-{camel}-save', function () {{
+        $.post('/{module}/Save', $('#{camel}-form').serialize(), function (res) {{
+            if (res.isSuccess) {{
+                toastr.success(res.message);
+                $('#{camel}-form')[0].reset();
+                if (grid) grid.ajax.reload(null, false);
+            }} else {{
+                toastr.error(res.message);
+            }}
+        }});
+    }});
+
+    $(document).on('click', '.js-{camel}-clear', function () {{
+        $('#{camel}-form')[0].reset();
+    }});
+}});
+";
+    }
+
+    private static bool IsValidIdentifier(string? value)
+        => !string.IsNullOrWhiteSpace(value) && SafeIdentifier.IsMatch(value.Trim());
+
+    private static string MapCSharpType(string sqlType, bool isRequired)
+    {
+        var lower = sqlType.ToLowerInvariant();
+        var suffix = isRequired ? "" : "?";
+        if (lower == "int") return "int" + suffix;
+        if (lower.StartsWith("decimal")) return "decimal" + suffix;
+        if (lower == "bit") return "bool" + suffix;
+        if (lower == "datetime") return "DateTime" + suffix;
+        return "string?";
+    }
+
+    private static string ToPascalCase(string name)
+    {
+        var parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Select(p => char.ToUpperInvariant(p[0]) + p[1..].ToLowerInvariant()));
+    }
+
+    private static MasterPageGenerateResultDto Fail(string message)
+        => new() { Success = false, Message = message };
+}

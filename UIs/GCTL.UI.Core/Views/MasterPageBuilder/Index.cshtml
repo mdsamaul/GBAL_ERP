@@ -1,0 +1,168 @@
+@model GCTL.Core.ViewModels.MasterPageBuilder.MasterPageDefinitionDto
+@{
+    ViewData["Title"] = "Master Page Builder";
+    var tables = ViewBag.Tables as List<string> ?? new List<string>();
+    var isDev = (bool)(ViewBag.IsDevelopment ?? false);
+}
+
+<div class="container-fluid py-2">
+    @Html.AntiForgeryToken()
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+                <h5 class="mb-0 fw-bold text-primary"><i class="fas fa-magic me-2"></i>Dynamic Master Page Builder</h5>
+                <small class="text-muted">UI থেকে টেবিল, জয়েন, Stored Procedure, DTO/Service/Controller/View/JS ও Menu তৈরি করুন</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="btnPreviewGenerate" class="btn btn-primary btn-sm">
+                    <i class="fas fa-code me-1"></i> Preview Code &amp; SQL
+                </button>
+                @if (isDev)
+                {
+                    <button type="button" id="btnGenerateAndApply" class="btn btn-success btn-sm">
+                        <i class="fas fa-bolt me-1"></i> Create Table, SP, Files &amp; Menu
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Module Name (Controller)</label>
+                    <input type="text" id="ModuleName" class="form-control form-control-sm" placeholder="e.g. Brand" value="Brand" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Page Title</label>
+                    <input type="text" id="PageTitle" class="form-control form-control-sm" placeholder="e.g. Brand Setup" value="Brand Setup" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">SQL Table Name</label>
+                    <input type="text" id="TableName" list="existingTables" class="form-control form-control-sm" placeholder="e.g. Inv_Def_Brand" value="Inv_Def_Brand" />
+                    <datalist id="existingTables">
+                        @foreach (var t in tables)
+                        {
+                            <option value="@t"></option>
+                        }
+                    </datalist>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Primary Key Column</label>
+                    <input type="text" id="PrimaryKeyColumn" class="form-control form-control-sm" value="AutoId" />
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Parent Menu</label>
+                    <select id="MenuParentId" class="form-select form-select-sm" asp-items="@ViewBag.ParentMenus as SelectList"></select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Menu Title</label>
+                    <input type="text" id="MenuTitle" class="form-control form-control-sm" value="Brand Setup" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Menu Icon (FontAwesome)</label>
+                    <input type="text" id="MenuIcon" class="form-control form-control-sm" value="fas fa-tags" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check">
+                        <input type="checkbox" id="CreateMenu" class="form-check-input" checked />
+                        <label class="form-check-label small fw-semibold" for="CreateMenu">Add to Core_MenuTab</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Fields & Grid Columns -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <h6 class="mb-0 fw-bold">1. Fields &amp; Grid Columns</h6>
+            <button type="button" id="btnAddField" class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-plus me-1"></i> Add Field
+            </button>
+        </div>
+        <div class="card-body table-responsive p-2">
+            <table class="table table-sm table-bordered align-middle mb-0" id="fieldsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Column Name</th>
+                        <th>Label</th>
+                        <th>SQL Type</th>
+                        <th>Input Control</th>
+                        <th>Lookup URL (10/page)</th>
+                        <th>Quick-Add URL (+)</th>
+                        <th class="text-center">Req</th>
+                        <th class="text-center">Grid</th>
+                        <th class="text-center">Search</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Table Joins -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <h6 class="mb-0 fw-bold">2. Table Joins (for Stored Procedure &amp; Grid)</h6>
+            <button type="button" id="btnAddJoin" class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-link me-1"></i> Add Join
+            </button>
+        </div>
+        <div class="card-body table-responsive p-2">
+            <table class="table table-sm table-bordered align-middle mb-0" id="joinsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Join Type</th>
+                        <th>Join Table</th>
+                        <th>Alias</th>
+                        <th>Local Column</th>
+                        <th>Foreign Column</th>
+                        <th>Select Column</th>
+                        <th>Display Alias</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Generated Output Preview -->
+    <div class="card shadow-sm border-0" id="outputCard" style="display:none;">
+        <div class="card-header bg-white py-2">
+            <ul class="nav nav-tabs card-header-tabs" id="codeTabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabSql" type="button">SQL &amp; SP</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDto" type="button">Entity &amp; DTO</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabService" type="button">Interface &amp; Service</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabCtrl" type="button">Controller</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabView" type="button">Views &amp; JS</button></li>
+            </ul>
+        </div>
+        <div class="card-body tab-content">
+            <div class="tab-pane fade show active" id="tabSql">
+                <pre id="outSql" class="bg-light p-2 rounded small"></pre>
+                <pre id="outSp" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabDto">
+                <pre id="outEntity" class="bg-light p-2 rounded small"></pre>
+                <pre id="outVm" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabService">
+                <pre id="outIface" class="bg-light p-2 rounded small"></pre>
+                <pre id="outSvc" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabCtrl">
+                <pre id="outCtrl" class="bg-light p-2 rounded small"></pre>
+            </div>
+            <div class="tab-pane fade" id="tabView">
+                <pre id="outViews" class="bg-light p-2 rounded small"></pre>
+                <pre id="outJs" class="bg-light p-2 rounded small"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/masterPageBuilder.js" asp-append-version="true"></script>
+}
