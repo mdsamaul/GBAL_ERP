@@ -637,9 +637,35 @@ public class PageBuilderService : IPageBuilderService
         sb.AppendLine("AS");
         sb.AppendLine("BEGIN");
         sb.AppendLine("    SET NOCOUNT ON;");
-        sb.AppendLine("    DECLARE @Offset INT = (@PageNumber - 1) * @PageSize;");
+        sb.AppendLine("    SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;");
+        sb.AppendLine("    DECLARE @Page INT = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;");
+        sb.AppendLine("    DECLARE @Take INT = CASE WHEN @PageSize < 1 THEN 10 ELSE @PageSize END;");
+        sb.AppendLine("    DECLARE @Offset INT = (@Page - 1) * @Take;");
+        sb.AppendLine("    DECLARE @Search NVARCHAR(202) = CASE WHEN @SearchTerm IS NULL OR LTRIM(RTRIM(@SearchTerm)) = N'' THEN NULL ELSE N'%' + LTRIM(RTRIM(@SearchTerm)) + N'%' END;");
         sb.AppendLine();
-        sb.AppendLine($"    SELECT t.[{pk}],");
+        sb.AppendLine("    ;WITH FilteredIds AS (");
+        sb.AppendLine($"        SELECT src.[{pk}], COUNT(1) OVER() AS TotalRecords");
+        sb.AppendLine($"        FROM [dbo].[{tableName}] src WITH (NOLOCK)");
+
+        var searchable = fields.Where(f => f.IsSearchable).ToList();
+        if (searchable.Count > 0)
+        {
+            sb.AppendLine("        WHERE (@Search IS NULL OR (");
+            for (var i = 0; i < searchable.Count; i++)
+            {
+                var orOp = i < searchable.Count - 1 ? " OR" : "";
+                var colExpr = searchable[i].SqlType.StartsWith("nvarchar", StringComparison.OrdinalIgnoreCase)
+                    ? $"src.[{searchable[i].ColumnName}]"
+                    : $"CONVERT(NVARCHAR(50), src.[{searchable[i].ColumnName}])";
+                sb.AppendLine($"            {colExpr} LIKE @Search{orOp}");
+            }
+            sb.AppendLine("        ))");
+        }
+
+        sb.AppendLine($"        ORDER BY src.[{pk}] DESC");
+        sb.AppendLine("        OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY");
+        sb.AppendLine("    )");
+        sb.AppendLine($"    SELECT t.[{pk}] AS [Id], t.[{pk}],");
         foreach (var f in fields)
         {
             sb.AppendLine($"           t.[{f.ColumnName}],");
@@ -658,8 +684,9 @@ public class PageBuilderService : IPageBuilderService
                 sb.AppendLine($"           ({c.SqlExpression}) AS [{c.ColumnName}],");
             }
         }
-        sb.AppendLine("           t.[LUser], t.[LDate], COUNT(1) OVER() AS TotalRecords");
-        sb.AppendLine($"    FROM [dbo].[{tableName}] t");
+        sb.AppendLine("           t.[LUser], t.[LDate], f.TotalRecords");
+        sb.AppendLine("    FROM FilteredIds f");
+        sb.AppendLine($"    INNER JOIN [dbo].[{tableName}] t WITH (NOLOCK) ON t.[{pk}] = f.[{pk}]");
         foreach (var j in joins)
         {
             var jt = j.JoinType?.ToUpperInvariant() switch
@@ -669,23 +696,10 @@ public class PageBuilderService : IPageBuilderService
                 _ => "LEFT JOIN"
             };
             var srcAlias = IsValidIdentifier(j.SourceAlias) ? j.SourceAlias.Trim() : "t";
-            sb.AppendLine($"    {jt} [dbo].[{j.JoinTable}] {j.Alias} ON {srcAlias}.[{j.LocalColumn}] = {j.Alias}.[{j.ForeignColumn}]");
+            sb.AppendLine($"    {jt} [dbo].[{j.JoinTable}] {j.Alias} WITH (NOLOCK) ON {srcAlias}.[{j.LocalColumn}] = {j.Alias}.[{j.ForeignColumn}]");
         }
-
-        var searchable = fields.Where(f => f.IsSearchable).ToList();
-        if (searchable.Count > 0)
-        {
-            sb.AppendLine("    WHERE (@SearchTerm IS NULL OR @SearchTerm = N'' OR (");
-            for (var i = 0; i < searchable.Count; i++)
-            {
-                var orOp = i < searchable.Count - 1 ? " OR" : "";
-                sb.AppendLine($"        CAST(t.[{searchable[i].ColumnName}] AS NVARCHAR(MAX)) LIKE N'%' + @SearchTerm + N'%'{orOp}");
-            }
-            sb.AppendLine("    ))");
-        }
-
         sb.AppendLine($"    ORDER BY t.[{pk}] DESC");
-        sb.AppendLine("    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;");
+        sb.AppendLine("    OPTION (RECOMPILE);");
         sb.AppendLine("END");
         return sb.ToString();
     }
@@ -736,6 +750,7 @@ public class PageBuilderService : IPageBuilderService
                 sb.AppendLine($"    public {MapCSharpType(c.DataType, false)} {c.ColumnName} {{ get; set; }}");
             }
         }
+        sb.AppendLine("    public int TotalRecords { get; set; }");
         sb.AppendLine("}");
         return sb.ToString();
     }
@@ -888,7 +903,7 @@ public class {module}Service : I{module}Service
             new {{ SearchTerm = search, PageNumber = page, PageSize = pageSize, SortColumn = sortColumn ?? ""{pk}"", SortDirection = sortDirection ?? ""DESC"" }},
             commandType: CommandType.StoredProcedure)).ToList();
 
-        var total = rows.Count;
+        var total = rows.FirstOrDefault()?.TotalRecords ?? rows.Count;
         return (rows, total);
     }}
 
