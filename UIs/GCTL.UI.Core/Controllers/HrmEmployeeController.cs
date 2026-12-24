@@ -50,7 +50,7 @@ namespace GCTL.UI.Core.Controllers
 
         public async Task<IActionResult> Index(string id)
         {
-            var hasPermission = User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
+            var hasPermission = User.IsInRole("Super Admin") || User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
                 || await empService.PagePermissionAsync(LoginInfo?.AccessCode ?? string.Empty);
             if (!hasPermission)
             {

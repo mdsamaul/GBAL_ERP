@@ -57,7 +57,7 @@ namespace GCTL.UI.Core.Controllers
 
         public async Task<IActionResult> Index(bool child = false, int page = 1, int pageSize = 10, string? searchTerm = null)
         {
-            var hasPermission = User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
+            var hasPermission = User.IsInRole("Super Admin") || User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
                 || await companyService.PagePermissionAsync(LoginInfo?.AccessCode ?? string.Empty);
             if (!hasPermission)
             {
@@ -125,7 +125,7 @@ namespace GCTL.UI.Core.Controllers
             }
 
             // For direct browser URL navigation, render full Index page with pre-selected item
-            var hasPermission = User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
+            var hasPermission = User.IsInRole("Super Admin") || User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
                 || await companyService.PagePermissionAsync(LoginInfo?.AccessCode ?? string.Empty);
             if (!hasPermission)
             {

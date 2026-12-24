@@ -33,7 +33,8 @@ namespace GCTL.UI.Core.Filters
         {
             var user = context.HttpContext.User;
             var username = user.Identity?.Name;
-            if (user.IsInRole("SuperAdmin") ||
+            if (user.IsInRole("Super Admin") ||
+                user.IsInRole("SuperAdmin") ||
                 user.IsInRole("Admin") ||
                 string.Equals(username, "admin", StringComparison.OrdinalIgnoreCase))
             {
@@ -105,7 +106,8 @@ namespace GCTL.UI.Core.Filters
         {
             var user = context.HttpContext.User;
             var username = user.Identity?.Name;
-            if (user.IsInRole("SuperAdmin") ||
+            if (user.IsInRole("Super Admin") ||
+                user.IsInRole("SuperAdmin") ||
                 user.IsInRole("Admin") ||
                 string.Equals(username, "admin", StringComparison.OrdinalIgnoreCase))
             {

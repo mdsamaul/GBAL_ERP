@@ -1,4 +1,4 @@
-﻿using GCTL.Core.ViewModels.PageBuilder;
+using GCTL.Core.ViewModels.PageBuilder;
 using GCTL.Service.PageBuilder;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,7 +23,7 @@ public class PageBuilderController : BaseController
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        if (!User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
         {
             return RedirectToAction("AccessDenied", "Account");
         }
@@ -62,7 +62,7 @@ public class PageBuilderController : BaseController
     [HttpPost]
     public async Task<IActionResult> Generate([FromBody] PageDefinitionDto definition)
     {
-        if (!User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
+        if (!User.IsInRole("Super Admin") && !User.IsInRole("SuperAdmin") && !User.IsInRole("Admin"))
         {
             return Forbid();
         }

@@ -111,8 +111,10 @@ public class MenuService : IMenuService
         var role = user?.FindFirst(ClaimTypes.Role)?.Value;
         var accessCode = user?.FindFirst("AccessCode")?.Value;
 
-        bool isAdmin = string.Equals(role, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+        bool isAdmin = string.Equals(role, "Super Admin", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(role, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
                        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) ||
+                       (user?.IsInRole("Super Admin") ?? false) ||
                        (user?.IsInRole("SuperAdmin") ?? false) ||
                        (user?.IsInRole("Admin") ?? false) ||
                        string.Equals(user?.Identity?.Name, "admin", StringComparison.OrdinalIgnoreCase);

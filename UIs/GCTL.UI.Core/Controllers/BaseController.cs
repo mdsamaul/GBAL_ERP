@@ -40,7 +40,7 @@ public class BaseController : Controller
         if (User.Identity?.IsAuthenticated != true) return null;
 
         var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value;
-        var role = User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
+        var role = User.IsInRole("Super Admin") || User.IsInRole("SuperAdmin") || User.IsInRole("Admin")
             ? DefaultRoles.Admin
             : (Enum.TryParse<DefaultRoles>(roleClaim, ignoreCase: true, out var parsedRole)
                 ? parsedRole
@@ -154,7 +154,8 @@ public class BaseController : Controller
         }
 
         var userRole = User.FindFirst(ClaimTypes.Role)?.Value ?? (LoginInfo != null ? LoginInfo.Role.ToString() : null);
-        bool isAdminUser = string.Equals(userRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+        bool isAdminUser = string.Equals(userRole, "Super Admin", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(userRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
                            string.Equals(userRole, "Admin", StringComparison.OrdinalIgnoreCase) ||
                            (LoginInfo != null && LoginInfo.Role == DefaultRoles.Admin) ||
                            string.Equals(LoginInfo?.Username, "admin", StringComparison.OrdinalIgnoreCase) ||
@@ -444,7 +445,8 @@ public class BaseController : Controller
     protected async Task<List<string>> GetPermittedDashboardTabsAsync()
     {
         var userRole = User.FindFirst(ClaimTypes.Role)?.Value ?? (LoginInfo != null ? LoginInfo.Role.ToString() : null);
-        bool isAdminUser = string.Equals(userRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+        bool isAdminUser = string.Equals(userRole, "Super Admin", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(userRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
                            string.Equals(userRole, "Admin", StringComparison.OrdinalIgnoreCase) ||
                            (LoginInfo != null && LoginInfo.Role == DefaultRoles.Admin) ||
                            string.Equals(LoginInfo?.Username, "admin", StringComparison.OrdinalIgnoreCase) ||
