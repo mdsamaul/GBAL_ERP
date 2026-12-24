@@ -1,9 +1,9 @@
 namespace GCTL.Core.ViewModels.PageBuilder;
 
-public class PageDefinitionDto
+public class PageDefinitionDto : BaseViewModel
 {
     public string ModuleName { get; set; } = string.Empty;
-    public string PageTitle { get; set; } = string.Empty;
+    public new string PageTitle { get; set; } = string.Empty;
     public string TableName { get; set; } = string.Empty;
     public string PrimaryKeyColumn { get; set; } = "AutoId";
     public string? MenuParentId { get; set; } = "0";
