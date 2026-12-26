@@ -24,16 +24,46 @@ public class BrandService : IBrandService
             new { SearchTerm = search, PageNumber = page, PageSize = pageSize, SortColumn = sortColumn ?? "AutoId", SortDirection = sortDirection ?? "DESC" },
             commandType: CommandType.StoredProcedure)).ToList();
 
-        var total = rows.Count;
+        var total = rows.FirstOrDefault()?.TotalRecords ?? rows.Count;
         return (rows, total);
     }
 
-    public Task<BrandSetupViewModel?> GetByIdAsync(int id)
-        => Task.FromResult<BrandSetupViewModel?>(new BrandSetupViewModel { Id = id });
+    public async Task<BrandSetupViewModel?> GetByIdAsync(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return null;
+        using var conn = _dapperContext.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<BrandSetupViewModel>(
+            "SELECT TOP 1 CAST([AutoId] AS NVARCHAR(100)) AS PrimaryKeyValue, * FROM [dbo].[Inv_Def_Brand] WITH (NOLOCK) WHERE CAST([AutoId] AS NVARCHAR(100)) = @Id",
+            new { Id = id.Trim() });
+    }
 
-    public Task<(bool Success, string Message)> SaveAsync(BrandSetupViewModel model)
-        => Task.FromResult((true, "Saved successfully."));
+    public async Task<(bool Success, string Message)> SaveAsync(BrandSetupViewModel model)
+    {
+        using var conn = _dapperContext.CreateConnection();
+        var key = model.PrimaryKeyValue?.Trim();
+        var exists = !string.IsNullOrEmpty(key) && await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(1) FROM [dbo].[Inv_Def_Brand] WHERE CAST([AutoId] AS NVARCHAR(100)) = @Id",
+            new { Id = key }) > 0;
 
-    public Task<(bool Success, string Message)> DeleteAsync(List<int> ids, string? deletedBy, string? ip, string? mac)
-        => Task.FromResult((true, "Deleted successfully."));
+        if (exists)
+        {
+            await conn.ExecuteAsync(
+                "UPDATE [dbo].[Inv_Def_Brand] SET [BrandName] = @BrandName, [CompanyCode] = @CompanyCode, [ModifyDate] = GETDATE() WHERE CAST([AutoId] AS NVARCHAR(100)) = @PrimaryKeyValue",
+                model);
+            return (true, "Updated successfully.");
+        }
+
+        await conn.ExecuteAsync(
+            "INSERT INTO [dbo].[Inv_Def_Brand] ([BrandName], [CompanyCode], [LDate]) VALUES (@BrandName, @CompanyCode, GETDATE())",
+            model);
+        return (true, "Saved successfully.");
+    }
+
+    public async Task<(bool Success, string Message)> DeleteAsync(List<string> ids, string? deletedBy, string? ip, string? mac)
+    {
+        if (ids == null || ids.Count == 0) return (false, "No items selected.");
+        using var conn = _dapperContext.CreateConnection();
+        await conn.ExecuteAsync("DELETE FROM [dbo].[Inv_Def_Brand] WHERE CAST([AutoId] AS NVARCHAR(100)) IN @Ids", new { Ids = ids });
+        return (true, "Deleted successfully.");
+    }
 }

@@ -1,4 +1,5 @@
-@using GCTL.UI.Core.ViewModels
+﻿@using GCTL.UI.Core.ViewModels
+<style>#brand-grid thead th { background: #f8fafc !important; color: #0f172a !important; font-weight: bold; font-style: normal; }</style>
 @await Html.PartialAsync("_CustomGrid", new GridModel
 {
     GridId = "brand-grid",
@@ -7,11 +8,11 @@
     ShowCheckbox = true,
     CheckboxClass = "brand-checkbox",
     CheckAllId = "brand-check-all",
-    CheckColumnData = "id",
+    CheckColumnData = "primaryKeyValue",
     Columns = new()
     {
         new() { Data = "autoId", Header = "AutoId", Align = "center", IsEditLink = true, EditSelectorClass = "js-brand-edit" },
-        new() { Data = "brandName", Header = "Brand Name", Align = "left" },
-        new() { Data = "companyCode", Header = "Company", Align = "left" }
+        new() { Data = "brandName", Header = "Brand Name", Align = "left", IsEditLink = false, EditSelectorClass = "js-brand-edit" },
+        new() { Data = "companyCode", Header = "Company", Align = "left", IsEditLink = false, EditSelectorClass = "js-brand-edit" },
     }
 })

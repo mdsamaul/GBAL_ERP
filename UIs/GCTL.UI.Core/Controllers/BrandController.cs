@@ -1,4 +1,4 @@
-using GCTL.Core.ViewModels.Brand;
+﻿using GCTL.Core.ViewModels.Brand;
 using GCTL.Service.Brand;
 using GCTL.UI.Core.Filters;
 using Microsoft.AspNetCore.Authorization;
@@ -32,6 +32,13 @@ public class BrandController : BaseController
         return Json(new { draw, recordsTotal = total, recordsFiltered = total, data });
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetById(string id)
+    {
+        var item = await _service.GetByIdAsync(id);
+        return Json(item);
+    }
+
     [HttpPost]
     [ModulePermission(PermissionType.Add)]
     public async Task<IActionResult> Save(BrandSetupViewModel model)
@@ -42,7 +49,7 @@ public class BrandController : BaseController
 
     [HttpPost]
     [ModulePermission(PermissionType.Delete)]
-    public async Task<IActionResult> Delete([FromBody] List<int> ids)
+    public async Task<IActionResult> Delete([FromBody] List<string> ids)
     {
         var (success, message) = await _service.DeleteAsync(ids, LoginInfo?.Username, LoginInfo?.IPAddress, LoginInfo?.MacAddress);
         return Json(new { isSuccess = success, message });

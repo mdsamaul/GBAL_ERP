@@ -1,0 +1,19 @@
+﻿@using GCTL.UI.Core.ViewModels
+<style>#bloodGroup-grid thead th { background: #ffffff !important; color: #285bd2 !important; font-weight: bold; font-style: normal; }</style>
+@await Html.PartialAsync("_CustomGrid", new GridModel
+{
+    GridId = "bloodGroup-grid",
+    AjaxUrl = "/BloodGroup/GetPaginatedData",
+    ServerSide = true,
+    ShowCheckbox = true,
+    CheckboxClass = "bloodGroup-checkbox",
+    CheckAllId = "bloodGroup-check-all",
+    CheckColumnData = "primaryKeyValue",
+    Columns = new()
+    {
+        new() { Data = "bloodGroupCode", Header = "BloodGroupCode", Align = "center", IsEditLink = true, EditSelectorClass = "js-bloodGroup-edit" },
+        new() { Data = "autoId", Header = "auto Id", Align = "center", IsEditLink = false, EditSelectorClass = "js-bloodGroup-edit" },
+        new() { Data = "bloodGroup", Header = "Blood Group", Align = "left", IsEditLink = false, EditSelectorClass = "js-bloodGroup-edit" },
+        new() { Data = "banglaBloodGroup", Header = "bangla Blood Group", Align = "left", IsEditLink = false, EditSelectorClass = "js-bloodGroup-edit" },
+    }
+})
