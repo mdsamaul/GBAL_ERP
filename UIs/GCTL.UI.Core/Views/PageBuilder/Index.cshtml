@@ -127,12 +127,27 @@
         min-width: 105px;
     }
     .pb-builder-table .custom-dd-wrapper {
-        min-width: 68px;
-        font-size: .76rem;
+        min-width: 0 !important;
+        width: 100% !important;
+        font-size: .75rem;
     }
-    .pb-builder-table td:nth-child(3) .custom-dd-wrapper,
-    .pb-builder-table td:nth-child(4) .custom-dd-wrapper {
+    .pb-builder-table .custom-dd-trigger {
+        padding: 3px 20px 3px 6px !important;
+        min-height: 28px !important;
+        font-size: .75rem !important;
+    }
+    .pb-builder-table td:nth-child(3) {
         min-width: 102px;
+        width: 102px;
+    }
+    .pb-builder-table td:nth-child(4) {
+        min-width: 112px;
+        width: 112px;
+    }
+    .pb-builder-table td:nth-child(14),
+    .pb-builder-table td:nth-child(15) {
+        min-width: 68px;
+        width: 68px;
     }
 </style>
 
@@ -263,8 +278,9 @@
                 </button>
             </div>
         </div>
-        <div class="card-body table-responsive p-2">
-            <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="fieldsTable">
+        <div class="card-body p-2">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="fieldsTable">
                 <thead class="table-light">
                     <tr>
                         <th>Column</th>
@@ -288,7 +304,8 @@
                     </tr>
                 </thead>
                 <tbody></tbody>
-            </table>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -391,8 +408,9 @@
                 }
             </div>
         </div>
-        <div class="card-body table-responsive p-2">
-            <table class="table table-sm table-bordered align-middle mb-2 pb-builder-table" id="joinsTable">
+        <div class="card-body p-2">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-2 pb-builder-table" id="joinsTable">
                 <thead class="table-light">
                     <tr>
                         <th style="width:120px;">Join Type</th>
@@ -408,7 +426,8 @@
                     </tr>
                 </thead>
                 <tbody></tbody>
-            </table>
+                </table>
+            </div>
             <pre id="joinSqlPreview" class="bg-light border rounded p-2 small mb-0 text-secondary" style="display:none;"></pre>
         </div>
     </div>
@@ -444,8 +463,9 @@
                 </button>
             </div>
         </div>
-        <div class="card-body table-responsive p-2">
-            <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="computedColsTable">
+        <div class="card-body p-2">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="computedColsTable">
                 <thead class="table-light">
                     <tr>
                         <th>Alias (ColumnName)</th>
@@ -460,7 +480,8 @@
                     </tr>
                 </thead>
                 <tbody></tbody>
-            </table>
+                </table>
+            </div>
         </div>
     </div>
 
