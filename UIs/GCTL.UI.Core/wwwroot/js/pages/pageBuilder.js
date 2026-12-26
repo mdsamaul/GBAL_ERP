@@ -1310,6 +1310,11 @@ $(function () {
                 $('#outViews').text(res.indexViewCode + '\n\n--- _Setup.cshtml ---\n' + res.setupViewCode + '\n\n--- _Grid.cshtml ---\n' + res.gridViewCode);
                 $('#outJs').text(res.jsCode);
                 $('#outputCard').show();
+                if (writeFiles && payload.moduleName) {
+                    var url = '/' + payload.moduleName;
+                    $('#lnkOpenLivePage').attr('href', url).html('<i class="fas fa-rocket me-1"></i> Open /' + payload.moduleName).show();
+                    toastr.info('নতুন Controller তৈরি হলে Visual Studio থেকে অ্যাপটি এক বার Restart (Ctrl+F5) করে /' + payload.moduleName + ' ওপেন করুন।');
+                }
             },
             error: function (xhr) {
                 toastr.error('Request failed: ' + xhr.status);
@@ -1335,6 +1340,69 @@ $(function () {
                 else toastr.error(res.message || 'Failed to save design.');
             }
         });
+    });
+
+    $('#btnPreviewNewTab').on('click', function () {
+        var payload = collectPayload(false, false);
+        var title = payload.pageTitle || payload.moduleName || 'Page Preview';
+        var setupHtml = $('#visualFormRow').clone();
+        setupHtml.find('.pb-resize-right, .pb-resize-bottom, .pb-resize-corner, .pb-dim-badge').remove();
+        setupHtml.find('.pb-field-card').css({ border: 'none', padding: '0', boxShadow: 'none' });
+        setupHtml.find('input, select, textarea').prop('disabled', false).prop('readonly', false);
+
+        var gridHtml = $('#visualGridPreviewTable').clone();
+        gridHtml.find('.js-col-head-align, .js-col-body-align, .js-col-link, span.small.text-muted').remove();
+
+        var isBottom = payload.gridPosition === 'Bottom';
+        var setupCol = isBottom ? 'col-12 mb-3' : 'col-lg-5';
+        var gridCol = isBottom ? 'col-12' : 'col-lg-7';
+
+        var win = window.open('', '_blank');
+        if (!win) {
+            toastr.warning('Popup blocked! Please allow popups for this site.');
+            return;
+        }
+        win.document.open();
+        win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>${title} - Preview</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+</head>
+<body class="bg-light p-3">
+    <div class="container-fluid">
+        <div class="alert alert-info py-2 small d-flex justify-content-between align-items-center">
+            <span><strong>UI Preview (${title})</strong> — লাইভ পেজ (/${payload.moduleName || 'Module'}) দেখতে Update &amp; Publish করার পর অ্যাপ Restart করে ওপেন করুন।</span>
+            <button onclick="window.close()" class="btn btn-sm btn-outline-secondary">Close</button>
+        </div>
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">${title}</h6>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-sm btn-success"><i class="fas fa-save me-1"></i>Save</button>
+                    <button class="btn btn-sm btn-secondary"><i class="fas fa-eraser me-1"></i>Clear</button>
+                    <button class="btn btn-sm btn-danger"><i class="fas fa-trash me-1"></i>Delete</button>
+                </div>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="${setupCol}">
+                <div class="card shadow-sm p-3 bg-white">
+                    <div class="row g-2">${setupHtml.html()}</div>
+                </div>
+            </div>
+            <div class="${gridCol}">
+                <div class="card shadow-sm p-3 bg-white">
+                    <div class="table-responsive">${gridHtml.prop('outerHTML')}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>`);
+        win.document.close();
     });
 
     $('#btnPreviewGenerate').on('click', function () { runGenerate(false, false); });

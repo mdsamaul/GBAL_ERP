@@ -178,9 +178,12 @@
                 <h5 class="mb-0 fw-bold text-primary"><i class="fas fa-magic me-2"></i>Dynamic Page Builder</h5>
                 <small class="text-muted">SQL টেবিল সিলেক্ট বা তৈরি, মাউস ড্র্যাগ দিয়ে ফিল্ড ডিজাইন, জয়েন, Stored Procedure এক্সিকিউট ও মেনু তৈরি করুন</small>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
                 <button type="button" id="btnSaveDesignDraft" class="btn btn-outline-primary btn-sm">
                     <i class="fas fa-save me-1"></i> Save Design
+                </button>
+                <button type="button" id="btnPreviewNewTab" class="btn btn-outline-info btn-sm" title="Preview designed Form & Grid in a New Tab">
+                    <i class="fas fa-external-link-alt me-1"></i> Preview UI (New Tab)
                 </button>
                 <button type="button" id="btnPreviewGenerate" class="btn btn-primary btn-sm">
                     <i class="fas fa-code me-1"></i> Preview Code &amp; SQL
@@ -191,6 +194,9 @@
                         <i class="fas fa-bolt me-1"></i> Update &amp; Publish
                     </button>
                 }
+                <a href="#" id="lnkOpenLivePage" target="_blank" class="btn btn-dark btn-sm" style="display:none;">
+                    <i class="fas fa-rocket me-1"></i> Open Live Page
+                </a>
             </div>
         </div>
         <div class="card-body">
