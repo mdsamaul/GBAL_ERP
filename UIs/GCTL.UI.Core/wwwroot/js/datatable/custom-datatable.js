@@ -609,6 +609,8 @@
         }
     };
 
+    $.gctlGrid = $.baseGrid;
+    window.gctlGrid = $.baseGrid;
     window.BaseGrid = $.baseGrid;
     window.CustomDataTable = $.baseGrid;
 

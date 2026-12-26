@@ -813,9 +813,7 @@ public interface I{module}Service
         string queryMode,
         string? customSpName)
     {
-        var insertCols = string.Join(", ", fields.Select(f => $"[{f.ColumnName}]"));
-        var insertVals = string.Join(", ", fields.Select(f => $"@{f.ColumnName}"));
-        var updateSets = string.Join(", ", fields.Select(f => $"[{f.ColumnName}] = @{f.ColumnName}"));
+        var fieldColsCsv = string.Join(",", fields.Select(f => $"'{f.ColumnName}'"));
         var dapperCrudMethods = $@"    public async Task<{module}SetupViewModel?> GetByIdAsync(string id)
     {{
         if (string.IsNullOrWhiteSpace(id)) return null;
@@ -827,24 +825,62 @@ public interface I{module}Service
 
     public async Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model)
     {{
-        using var conn = _dapperContext.CreateConnection();
-        var key = model.PrimaryKeyValue?.Trim();
-        var exists = !string.IsNullOrEmpty(key) && await conn.ExecuteScalarAsync<int>(
-            ""SELECT COUNT(1) FROM [dbo].[{tableName}] WHERE CAST([{pk}] AS NVARCHAR(100)) = @Id"",
-            new {{ Id = key }}) > 0;
-
-        if (exists)
+        try
         {{
-            await conn.ExecuteAsync(
-                ""UPDATE [dbo].[{tableName}] SET {updateSets}, [ModifyDate] = GETDATE() WHERE CAST([{pk}] AS NVARCHAR(100)) = @PrimaryKeyValue"",
-                model);
-            return (true, ""Updated successfully."");
-        }}
+            using var conn = _dapperContext.CreateConnection();
+            if (conn is SqlConnection sqlConn) await sqlConn.OpenAsync();
 
-        await conn.ExecuteAsync(
-            ""INSERT INTO [dbo].[{tableName}] ({insertCols}, [LDate]) VALUES ({insertVals}, GETDATE())"",
-            model);
-        return (true, ""Saved successfully."");
+            var key = model.PrimaryKeyValue?.Trim();
+            var exists = !string.IsNullOrEmpty(key) && await conn.ExecuteScalarAsync<int>(
+                ""SELECT COUNT(1) FROM [dbo].[{tableName}] WHERE CAST([{pk}] AS NVARCHAR(100)) = @Id"",
+                new {{ Id = key }}) > 0;
+
+            var identityCols = (await conn.QueryAsync<string>(
+                ""SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @Tbl AND COLUMNPROPERTY(OBJECT_ID(@Tbl), COLUMN_NAME, 'IsIdentity') = 1"",
+                new {{ Tbl = ""{tableName}"" }})).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var pkIsIdentity = identityCols.Contains(""{pk}"");
+            var editableCols = new[] {{ {fieldColsCsv} }}.Where(c => !identityCols.Contains(c)).ToList();
+
+            if (exists)
+            {{
+                if (editableCols.Count == 0) return (true, ""Updated successfully."");
+                var setClause = string.Join("", "", editableCols.Select(c => $""[{{c}}] = @{{c}}""));
+                await conn.ExecuteAsync(
+                    $""UPDATE [dbo].[{tableName}] SET {{setClause}}, [ModifyDate] = GETDATE() WHERE CAST([{pk}] AS NVARCHAR(100)) = @PrimaryKeyValue"",
+                    model);
+                return (true, ""Updated successfully."");
+            }}
+
+            var p = new DynamicParameters(model);
+            var insertCols = new List<string>();
+            var insertVals = new List<string>();
+            if (!pkIsIdentity)
+            {{
+                var maxCode = await conn.ExecuteScalarAsync<int?>(
+                    ""SELECT MAX(TRY_CAST([{pk}] AS INT)) FROM [dbo].[{tableName}]"") ?? 0;
+                var nextCode = (maxCode + 1).ToString(""D2"");
+                p.Add(""GeneratedPk"", nextCode);
+                insertCols.Add(""[{pk}]"");
+                insertVals.Add(""@GeneratedPk"");
+            }}
+            foreach (var c in editableCols)
+            {{
+                insertCols.Add($""[{{c}}]"");
+                insertVals.Add($""@{{c}}"");
+            }}
+            insertCols.Add(""[LDate]"");
+            insertVals.Add(""GETDATE()"");
+
+            await conn.ExecuteAsync(
+                $""INSERT INTO [dbo].[{tableName}] ({{string.Join("", "", insertCols)}}) VALUES ({{string.Join("", "", insertVals)}})"",
+                p);
+            return (true, ""Saved successfully."");
+        }}
+        catch (Exception ex)
+        {{
+            return (false, ex.Message);
+        }}
     }}
 
     public async Task<(bool Success, string Message)> DeleteAsync(List<string> ids, string? deletedBy, string? ip, string? mac)
@@ -1083,6 +1119,7 @@ public class {module}Controller : BaseController
         var sb = new StringBuilder();
         sb.AppendLine($"@model GCTL.Core.ViewModels.{module}.{module}SetupViewModel");
         sb.AppendLine($"<form id=\"{camel}-form\" class=\"card p-3\">");
+        sb.AppendLine("    @Html.AntiForgeryToken()");
         sb.AppendLine("    <input type=\"hidden\" asp-for=\"PrimaryKeyValue\" />");
         sb.AppendLine("    <div class=\"row g-2\">");
         foreach (var f in fields)

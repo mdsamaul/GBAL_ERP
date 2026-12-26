@@ -1,0 +1,27 @@
+﻿@model GCTL.Core.ViewModels.BloodGroup.BloodGroupSetupViewModel
+<form id="bloodGroup-form" class="card p-3">
+    <input type="hidden" asp-for="PrimaryKeyValue" />
+    <div class="row g-2">
+    <div class="col-md-2 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="autoId" class="form-label small fw-semibold">auto Id</label>
+        </div>
+        <input asp-for="autoId" class="form-control form-control-sm" readonly="readonly" style="height: 36px;" />
+    </div>
+    <div class="col-md-3 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="BloodGroup" class="form-label small fw-semibold">Blood Group</label>
+            <button type="button" class="btn btn-link btn-sm p-0 js-quick-add" data-url="/Brand" data-target="#BloodGroup" data-title="Add Blood Group" title="Add Blood Group"><i class="fas fa-plus-circle text-primary"></i></button>
+        </div>
+        <input asp-for="BloodGroup" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="banglaBloodGroup" class="form-label small fw-semibold">bangla Blood Group</label>
+        </div>
+        <input asp-for="banglaBloodGroup" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    </div>
+    <partial name="_Auditing" model="Model" />
+    @await Html.PartialAsync("_Toolbars", new GCTL.UI.Core.ViewModels.ToobarModel { IsPlain = true, ShowSave = true, ShowClear = true, SaveBtnClass = "js-bloodGroup-save", ClearBtnClass = "js-bloodGroup-clear" })
+</form>
