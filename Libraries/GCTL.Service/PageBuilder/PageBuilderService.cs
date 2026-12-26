@@ -214,7 +214,8 @@ public class PageBuilderService : IPageBuilderService
 
             using var cmd = sqlConn.CreateCommand();
             cmd.CommandText = @"
-                SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE
+                SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE,
+                       COLUMNPROPERTY(OBJECT_ID(@TableName), COLUMN_NAME, 'IsIdentity') AS IsIdentity
                 FROM INFORMATION_SCHEMA.COLUMNS
                 WHERE TABLE_NAME = @TableName
                 ORDER BY ORDINAL_POSITION";
@@ -224,16 +225,19 @@ public class PageBuilderService : IPageBuilderService
             while (await reader.ReadAsync())
             {
                 var colName = reader.GetString(0);
-                if (string.Equals(colName, primaryKey, StringComparison.OrdinalIgnoreCase) || auditCols.Contains(colName))
+                var isIdentity = !reader.IsDBNull(6) && reader.GetInt32(6) == 1;
+                if (isIdentity || string.Equals(colName, primaryKey, StringComparison.OrdinalIgnoreCase) || auditCols.Contains(colName))
                     continue;
 
                 var dataType = reader.GetString(1).ToLowerInvariant();
                 var maxLen = reader.IsDBNull(2) ? (int?)null : reader.GetInt32(2);
+                var scale = reader.IsDBNull(4) ? (int?)null : reader.GetInt32(4);
                 var isNullable = string.Equals(reader.GetString(5), "YES", StringComparison.OrdinalIgnoreCase);
 
                 var (sqlType, inputType) = dataType switch
                 {
                     "int" or "bigint" or "smallint" or "tinyint" => ("int", "Number"),
+                    "decimal" or "numeric" when scale == 0 => ("int", "Number"),
                     "decimal" or "numeric" or "money" or "float" => ("decimal(18,2)", "Decimal"),
                     "bit" => ("bit", "Checkbox"),
                     "datetime" or "datetime2" or "date" or "smalldatetime" => ("datetime", "Date"),
@@ -466,7 +470,7 @@ public class PageBuilderService : IPageBuilderService
 
     private async Task<string> BuildCreateOrAlterTableSqlAsync(string tableName, string pk, List<PageFieldDto> fields)
     {
-        var existingCols = new Dictionary<string, (string SqlType, bool IsNullable)>(StringComparer.OrdinalIgnoreCase);
+        var existingCols = new Dictionary<string, (string SqlType, bool IsNullable, bool IsIdentity)>(StringComparer.OrdinalIgnoreCase);
         bool tableExists = false;
 
         using (var conn = _dapperContext.CreateConnection())
@@ -483,7 +487,8 @@ public class PageBuilderService : IPageBuilderService
                 {
                     using var colCmd = sqlConn.CreateCommand();
                     colCmd.CommandText = @"
-                        SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE
+                        SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, IS_NULLABLE,
+                               COLUMNPROPERTY(OBJECT_ID(@TableName), COLUMN_NAME, 'IsIdentity') AS IsIdentity
                         FROM INFORMATION_SCHEMA.COLUMNS
                         WHERE TABLE_NAME = @TableName";
                     colCmd.Parameters.Add(new SqlParameter("@TableName", SqlDbType.NVarChar, 128) { Value = tableName });
@@ -496,6 +501,7 @@ public class PageBuilderService : IPageBuilderService
                         var prec = reader.IsDBNull(3) ? (byte?)null : reader.GetByte(3);
                         var scale = reader.IsDBNull(4) ? (int?)null : reader.GetInt32(4);
                         var isNull = string.Equals(reader.GetString(5), "YES", StringComparison.OrdinalIgnoreCase);
+                        var isIdentity = !reader.IsDBNull(6) && reader.GetInt32(6) == 1;
 
                         var fullType = dt switch
                         {
@@ -503,7 +509,7 @@ public class PageBuilderService : IPageBuilderService
                             "decimal" or "numeric" => $"{dt}({prec ?? 18},{scale ?? 2})",
                             _ => dt
                         };
-                        existingCols[colName] = (fullType, isNull);
+                        existingCols[colName] = (fullType, isNull, isIdentity);
                     }
                 }
             }
@@ -538,7 +544,7 @@ public class PageBuilderService : IPageBuilderService
                     sb.AppendLine($"ALTER TABLE [dbo].[{tableName}] ADD [{f.ColumnName}] {f.SqlType} NULL;");
                 }
             }
-            else if (!string.Equals(cur.SqlType, f.SqlType, StringComparison.OrdinalIgnoreCase) || cur.IsNullable == f.IsRequired)
+            else if (!cur.IsIdentity && (!string.Equals(cur.SqlType, f.SqlType, StringComparison.OrdinalIgnoreCase) || cur.IsNullable == f.IsRequired))
             {
                 sb.AppendLine($"ALTER TABLE [dbo].[{tableName}] ALTER COLUMN [{f.ColumnName}] {f.SqlType} {nullable};");
             }
@@ -638,8 +644,8 @@ public class PageBuilderService : IPageBuilderService
         sb.AppendLine("BEGIN");
         sb.AppendLine("    SET NOCOUNT ON;");
         sb.AppendLine("    SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;");
-        sb.AppendLine("    DECLARE @Page INT = CASE WHEN @PageNumber < 1 THEN 1 ELSE @PageNumber END;");
-        sb.AppendLine("    DECLARE @Take INT = CASE WHEN @PageSize < 1 THEN 10 ELSE @PageSize END;");
+        sb.AppendLine("    DECLARE @Page INT = CASE WHEN @PageNumber IS NULL OR @PageNumber < 1 THEN 1 ELSE @PageNumber END;");
+        sb.AppendLine("    DECLARE @Take INT = CASE WHEN @PageSize IS NULL OR @PageSize < 1 THEN 10 ELSE @PageSize END;");
         sb.AppendLine("    DECLARE @Offset INT = (@Page - 1) * @Take;");
         sb.AppendLine("    DECLARE @Search NVARCHAR(202) = CASE WHEN @SearchTerm IS NULL OR LTRIM(RTRIM(@SearchTerm)) = N'' THEN NULL ELSE N'%' + LTRIM(RTRIM(@SearchTerm)) + N'%' END;");
         sb.AppendLine();
