@@ -85,51 +85,54 @@
     .pb-grid-toolbar .pb-dd-pos .custom-dd-wrapper {
         min-width: 145px;
     }
-    .pb-builder-table th {
-        white-space: nowrap;
-        font-size: .76rem;
+    .pb-builder-table th,
+    .pb-builder-table td {
+        padding: 4px 5px !important;
         vertical-align: middle;
     }
-    .pb-builder-table td {
-        vertical-align: middle;
+    .pb-builder-table th {
+        white-space: nowrap;
+        font-size: .73rem;
     }
     .pb-builder-table .f-col,
     .pb-builder-table .f-lbl,
     .pb-builder-table .c-name,
     .pb-builder-table .c-lbl {
-        min-width: 120px;
+        min-width: 92px;
     }
     .pb-builder-table .f-colw {
-        min-width: 56px;
+        min-width: 46px;
+        width: 46px;
         text-align: center;
     }
     .pb-builder-table .f-height {
-        min-width: 64px;
+        min-width: 52px;
+        width: 52px;
         text-align: center;
     }
     .pb-builder-table .f-lookup {
-        min-width: 130px;
+        min-width: 95px;
     }
     .pb-builder-table .f-quick {
-        min-width: 105px;
+        min-width: 82px;
     }
     .pb-builder-table .c-sql,
     .pb-builder-table .c-linq {
-        min-width: 210px;
+        min-width: 190px;
     }
     .pb-builder-table .j-alias {
-        min-width: 60px;
+        min-width: 54px;
     }
     .pb-builder-table .j-selalias {
-        min-width: 115px;
+        min-width: 105px;
     }
     .pb-builder-table .custom-dd-wrapper {
-        min-width: 90px;
-        font-size: .8rem;
+        min-width: 68px;
+        font-size: .76rem;
     }
     .pb-builder-table td:nth-child(3) .custom-dd-wrapper,
     .pb-builder-table td:nth-child(4) .custom-dd-wrapper {
-        min-width: 130px;
+        min-width: 102px;
     }
 </style>
 
@@ -264,23 +267,23 @@
             <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="fieldsTable">
                 <thead class="table-light">
                     <tr>
-                        <th>Column Name</th>
+                        <th>Column</th>
                         <th>Label</th>
                         <th>SQL Type</th>
-                        <th>Input Control</th>
-                        <th style="width:70px;">Col (1-12)</th>
-                        <th style="width:78px;">Height (px)</th>
-                        <th>Lookup URL (10/page)</th>
-                        <th>Quick-Add URL (+)</th>
-                        <th class="text-center" title="Show + icon next to dropdown">+ Icon</th>
-                        <th class="text-center">ReadOnly</th>
-                        <th class="text-center">Hide</th>
-                        <th class="text-center">Req</th>
-                        <th class="text-center">Grid</th>
-                        <th style="width:74px;">Head Align</th>
-                        <th style="width:74px;">Body Align</th>
+                        <th>Control</th>
+                        <th title="Bootstrap Col Width (1-12)">Col</th>
+                        <th title="Height in px">H(px)</th>
+                        <th title="Lookup URL (10/page)">Lookup</th>
+                        <th title="Quick-Add URL (+)">Quick+</th>
+                        <th class="text-center" title="Show + icon next to dropdown">+</th>
+                        <th class="text-center" title="ReadOnly">RO</th>
+                        <th class="text-center" title="Hide in Form">Hide</th>
+                        <th class="text-center" title="Required">Req</th>
+                        <th class="text-center" title="Show in Grid">Grid</th>
+                        <th title="Grid Header Alignment">H-Align</th>
+                        <th title="Grid Body Alignment">B-Align</th>
                         <th class="text-center" title="Clickable Edit Link">Link</th>
-                        <th class="text-center">Search</th>
+                        <th class="text-center" title="Searchable">Src</th>
                         <th></th>
                     </tr>
                 </thead>
