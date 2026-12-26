@@ -946,11 +946,11 @@ public class {module}Controller : BaseController
         return View(new {module}SetupViewModel());
     }}
 
-    [HttpPost]
+    [HttpGet]
     public async Task<IActionResult> GetPaginatedData(int draw = 1, int start = 0, int length = 10)
     {{
         var page = (start / Math.Max(1, length)) + 1;
-        var search = Request.Form[""search[value]""].FirstOrDefault();
+        var search = Request.Query[""search[value]""].FirstOrDefault();
         var (data, total) = await _service.GetPaginatedAsync(search, page, length, null, ""DESC"");
         return Json(new {{ draw, recordsTotal = total, recordsFiltered = total, data }});
     }}
@@ -1090,72 +1090,56 @@ public class {module}Controller : BaseController
     private static string BuildGridViewCode(string module, string pk, PageDefinitionDto def)
     {
         var camel = char.ToLowerInvariant(module[0]) + module[1..];
+        var pkProp = char.ToLowerInvariant(pk[0]) + pk[1..];
         var bgCss = string.Equals(def.GridHeaderBgType, "Gradient", StringComparison.OrdinalIgnoreCase)
             ? $"linear-gradient(135deg, {def.GridHeaderBgColor}, {def.GridHeaderGradientEnd})"
             : def.GridHeaderBgColor;
         var fw = def.GridHeaderBold ? "bold" : "normal";
         var fs = def.GridHeaderItalic ? "italic" : "normal";
-        var headAlign = MapAlignClass(def.GridHeaderAlign);
 
         var sb = new StringBuilder();
-        sb.AppendLine("<div class=\"card p-3\">");
-        sb.AppendLine($"    <style>#{camel}-grid thead th {{ background: {bgCss} !important; color: {def.GridHeaderTextColor} !important; font-weight: {fw}; font-style: {fs}; }}</style>");
-        sb.AppendLine($"    <table id=\"{camel}-grid\" class=\"table table-sm table-bordered w-100\">");
-        sb.AppendLine($"        <thead><tr class=\"{headAlign}\">");
-        sb.AppendLine($"            <th class=\"{MapAlignClass(def.PkHeadAlign)}\">{pk}</th>");
-        foreach (var f in def.Fields.Where(x => x.ShowInGrid))
-            sb.AppendLine($"            <th class=\"{MapAlignClass(f.GridHeadAlign)}\">{f.Label}</th>");
-        foreach (var j in def.Joins.Where(x => x.ShowInGrid))
-        {
-            foreach (var (_, alias) in GetJoinOutputColumns(j))
-            {
-                sb.AppendLine($"            <th class=\"{headAlign}\">{alias}</th>");
-            }
-        }
-        foreach (var c in def.ComputedColumns.Where(x => x.ShowInGrid && !string.IsNullOrWhiteSpace(x.ColumnName)))
-        {
-            var hdr = string.IsNullOrWhiteSpace(c.Label) ? c.ColumnName : c.Label;
-            sb.AppendLine($"            <th class=\"{MapAlignClass(c.GridHeadAlign)}\">{hdr}</th>");
-        }
-        sb.AppendLine("        </tr></thead>");
-        sb.AppendLine("    </table>");
-        sb.AppendLine("</div>");
-        return sb.ToString();
-    }
-
-    private static string BuildJsCode(string module, string camel, string pk, PageDefinitionDto def)
-    {
-        var pkProp = char.ToLowerInvariant(pk[0]) + pk[1..];
-        string MakeColDef(string prop, string? bodyAlign, bool isEditLink)
-        {
-            var cls = MapAlignClass(bodyAlign);
-            if (isEditLink)
-            {
-                return $"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{cls}'); }}, render: function (data, type, row) {{ var idVal = row.{pkProp} ?? row.id ?? data; return '<a href=\"javascript:void(0)\" class=\"js-{camel}-edit text-primary fw-semibold\" data-id=\"' + idVal + '\">' + (data ?? '') + '</a>'; }} }}";
-            }
-            return $"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{cls}'); }} }}";
-        }
-
-        var cols = new List<string> { MakeColDef(pkProp, def.PkBodyAlign, def.PkIsEditLink) };
+        sb.AppendLine("@using GCTL.UI.Core.ViewModels");
+        sb.AppendLine($"<style>#{camel}-grid thead th {{ background: {bgCss} !important; color: {def.GridHeaderTextColor} !important; font-weight: {fw}; font-style: {fs}; }}</style>");
+        sb.AppendLine("@await Html.PartialAsync(\"_CustomGrid\", new GridModel");
+        sb.AppendLine("{");
+        sb.AppendLine($"    GridId = \"{camel}-grid\",");
+        sb.AppendLine($"    AjaxUrl = \"/{module}/GetPaginatedData\",");
+        sb.AppendLine("    ServerSide = true,");
+        sb.AppendLine("    ShowCheckbox = true,");
+        sb.AppendLine($"    CheckboxClass = \"{camel}-checkbox\",");
+        sb.AppendLine($"    CheckAllId = \"{camel}-check-all\",");
+        sb.AppendLine("    CheckColumnData = \"id\",");
+        sb.AppendLine("    Columns = new()");
+        sb.AppendLine("    {");
+        sb.AppendLine($"        new() {{ Data = \"{pkProp}\", Header = \"{pk}\", Align = \"{def.PkBodyAlign}\", IsEditLink = {(def.PkIsEditLink ? "true" : "false")}, EditSelectorClass = \"js-{camel}-edit\" }},");
         foreach (var f in def.Fields.Where(x => x.ShowInGrid))
         {
             var prop = char.ToLowerInvariant(f.ColumnName[0]) + f.ColumnName[1..];
-            cols.Add(MakeColDef(prop, f.GridBodyAlign, f.IsEditLink));
+            var isLink = f.IsEditLink ? "true" : "false";
+            sb.AppendLine($"        new() {{ Data = \"{prop}\", Header = \"{f.Label}\", Align = \"{f.GridBodyAlign}\", IsEditLink = {isLink}, EditSelectorClass = \"js-{camel}-edit\" }},");
         }
         foreach (var j in def.Joins.Where(x => x.ShowInGrid))
         {
             foreach (var (_, alias) in GetJoinOutputColumns(j))
             {
                 var prop = char.ToLowerInvariant(alias[0]) + alias[1..];
-                cols.Add($"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{MapAlignClass(def.GridBodyAlign)}'); }} }}");
+                sb.AppendLine($"        new() {{ Data = \"{prop}\", Header = \"{alias}\", Align = \"{def.GridBodyAlign}\" }},");
             }
         }
         foreach (var c in def.ComputedColumns.Where(x => x.ShowInGrid && !string.IsNullOrWhiteSpace(x.ColumnName)))
         {
             var prop = char.ToLowerInvariant(c.ColumnName[0]) + c.ColumnName[1..];
-            cols.Add($"{{ data: '{prop}', createdCell: function (td) {{ $(td).addClass('{MapAlignClass(c.GridBodyAlign)}'); }} }}");
+            var hdr = string.IsNullOrWhiteSpace(c.Label) ? c.ColumnName : c.Label;
+            sb.AppendLine($"        new() {{ Data = \"{prop}\", Header = \"{hdr}\", Align = \"{c.GridBodyAlign}\" }},");
         }
+        sb.AppendLine("    }");
+        sb.AppendLine("})");
+        return sb.ToString();
+    }
 
+    private static string BuildJsCode(string module, string camel, string pk, PageDefinitionDto def)
+    {
+        var pkProp = char.ToLowerInvariant(pk[0]) + pk[1..];
         var populateLines = new StringBuilder();
         foreach (var f in def.Fields)
         {
@@ -1169,15 +1153,14 @@ public class {module}Controller : BaseController
         }
 
         return $@"$(function () {{
-    var grid = $.baseGrid.init({{
-        gridSelector: '#{camel}-grid',
-        ajaxUrl: '/{module}/GetPaginatedData',
-        ajaxType: 'POST',
-        serverSide: true,
-        pageLength: 10,
-        order: [[0, 'desc']],
-        columns: [{string.Join(", ", cols)}]
-    }});
+    if ($.gctlGrid && typeof $.gctlGrid.initFromModel === 'function') {{
+        $.gctlGrid.initFromModel({{ gridId: '{camel}-grid' }});
+    }}
+
+    function reloadGrid() {{
+        var dt = ($.gctlGrid && typeof $.gctlGrid.getTable === 'function') ? $.gctlGrid.getTable('{camel}-grid') : null;
+        if (dt) dt.ajax.reload(null, false);
+    }}
 
     $(document).on('click', '.js-{camel}-edit', function () {{
         var id = $(this).data('id');
@@ -1195,7 +1178,7 @@ public class {module}Controller : BaseController
                 toastr.success(res.message);
                 $('#{camel}-form')[0].reset();
                 $('#Id').val('');
-                if (grid) grid.ajax.reload(null, false);
+                reloadGrid();
             }} else {{
                 toastr.error(res.message);
             }}
@@ -1205,6 +1188,34 @@ public class {module}Controller : BaseController
     $(document).on('click', '.js-{camel}-clear', function () {{
         $('#{camel}-form')[0].reset();
         $('#Id').val('');
+    }});
+
+    $(document).on('click', '.js-{camel}-delete', function () {{
+        var ids = [];
+        $('.{camel}-checkbox:checked').each(function () {{
+            var v = parseInt($(this).val(), 10);
+            if (!isNaN(v)) ids.push(v);
+        }});
+        if (ids.length === 0) {{
+            toastr.warning('Please select at least one record to delete.');
+            return;
+        }}
+        var token = $('input[name=""__RequestVerificationToken""]').val();
+        $.ajax({{
+            url: '/{module}/Delete',
+            type: 'POST',
+            contentType: 'application/json',
+            headers: token ? {{ 'RequestVerificationToken': token }} : {{}},
+            data: JSON.stringify(ids),
+            success: function (res) {{
+                if (res.isSuccess) {{
+                    toastr.success(res.message);
+                    reloadGrid();
+                }} else {{
+                    toastr.error(res.message);
+                }}
+            }}
+        }});
     }});
 }});
 ";

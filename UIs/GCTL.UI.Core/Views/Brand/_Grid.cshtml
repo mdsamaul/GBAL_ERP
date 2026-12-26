@@ -1,9 +1,17 @@
-﻿<div class="card p-3">
-    <table id="brand-grid" class="table table-sm table-bordered w-100">
-        <thead><tr>
-            <th>AutoId</th>
-            <th>Brand Name</th>
-            <th>Company</th>
-        </tr></thead>
-    </table>
-</div>
+@using GCTL.UI.Core.ViewModels
+@await Html.PartialAsync("_CustomGrid", new GridModel
+{
+    GridId = "brand-grid",
+    AjaxUrl = "/Brand/GetPaginatedData",
+    ServerSide = true,
+    ShowCheckbox = true,
+    CheckboxClass = "brand-checkbox",
+    CheckAllId = "brand-check-all",
+    CheckColumnData = "id",
+    Columns = new()
+    {
+        new() { Data = "autoId", Header = "AutoId", Align = "center", IsEditLink = true, EditSelectorClass = "js-brand-edit" },
+        new() { Data = "brandName", Header = "Brand Name", Align = "left" },
+        new() { Data = "companyCode", Header = "Company", Align = "left" }
+    }
+})

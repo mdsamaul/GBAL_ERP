@@ -1,4 +1,4 @@
-﻿using GCTL.Core.ViewModels.Brand;
+using GCTL.Core.ViewModels.Brand;
 using GCTL.Service.Brand;
 using GCTL.UI.Core.Filters;
 using Microsoft.AspNetCore.Authorization;
@@ -23,11 +23,11 @@ public class BrandController : BaseController
         return View(new BrandSetupViewModel());
     }
 
-    [HttpPost]
+    [HttpGet]
     public async Task<IActionResult> GetPaginatedData(int draw = 1, int start = 0, int length = 10)
     {
         var page = (start / Math.Max(1, length)) + 1;
-        var search = Request.Form["search[value]"].FirstOrDefault();
+        var search = Request.Query["search[value]"].FirstOrDefault();
         var (data, total) = await _service.GetPaginatedAsync(search, page, length, null, "DESC");
         return Json(new { draw, recordsTotal = total, recordsFiltered = total, data });
     }

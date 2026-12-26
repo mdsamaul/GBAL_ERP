@@ -1,20 +1,19 @@
-﻿$(function () {
-    var grid = $.baseGrid.init({
-        gridSelector: '#brand-grid',
-        ajaxUrl: '/Brand/GetPaginatedData',
-        ajaxType: 'POST',
-        serverSide: true,
-        pageLength: 10,
-        order: [[0, 'desc']],
-        columns: [{ data: 'autoId' }, { data: 'brandName' }, { data: 'companyCode' }]
-    });
+$(function () {
+    if ($.gctlGrid && typeof $.gctlGrid.initFromModel === 'function') {
+        $.gctlGrid.initFromModel({ gridId: 'brand-grid' });
+    }
+
+    function reloadGrid() {
+        var dt = ($.gctlGrid && typeof $.gctlGrid.getTable === 'function') ? $.gctlGrid.getTable('brand-grid') : null;
+        if (dt) dt.ajax.reload(null, false);
+    }
 
     $(document).on('click', '.js-brand-save', function () {
         $.post('/Brand/Save', $('#brand-form').serialize(), function (res) {
             if (res.isSuccess) {
                 toastr.success(res.message);
                 $('#brand-form')[0].reset();
-                if (grid) grid.ajax.reload(null, false);
+                reloadGrid();
             } else {
                 toastr.error(res.message);
             }
