@@ -350,7 +350,7 @@ public class PageBuilderService : IPageBuilderService
             EntityCode = BuildEntityCode(entityName, definition.Fields),
             ViewModelCode = BuildViewModelCode(module, definition.Fields, definition.Joins, definition.ComputedColumns),
             InterfaceCode = BuildInterfaceCode(module),
-            ServiceCode = BuildServiceCode(module, entityName, pk, definition.Fields, definition.Joins, definition.ComputedColumns, definition.QueryMode, definition.StoredProcedureName),
+            ServiceCode = BuildServiceCode(module, entityName, definition.TableName.Trim(), pk, definition.Fields, definition.Joins, definition.ComputedColumns, definition.QueryMode, definition.StoredProcedureName),
             ControllerCode = BuildControllerCode(module, pageTitle),
             IndexViewCode = BuildIndexViewCode(module, pageTitle, definition.GridPosition),
             SetupViewCode = BuildSetupViewCode(module, definition.Fields),
@@ -363,7 +363,17 @@ public class PageBuilderService : IPageBuilderService
             if (!allowWriteAndSql)
                 return Fail("Executing generated SQL from the UI is only permitted in Development environment.");
 
-            await ExecuteSqlBatchAsync(result.SqlScript);
+            var exists = await TableExistsAsync(definition.TableName.Trim());
+            if (!exists || definition.AllowAlterExistingTable)
+            {
+                await ExecuteSqlBatchAsync(result.SqlScript);
+            }
+            else
+            {
+                var idxSql = BuildIndexingSql(definition.TableName.Trim(), pk, definition.Fields, definition.Joins);
+                if (!string.IsNullOrWhiteSpace(idxSql))
+                    await ExecuteSqlBatchAsync(idxSql);
+            }
             await ExecuteSqlBatchAsync(result.StoredProcedureScript);
         }
 
@@ -406,6 +416,20 @@ public class PageBuilderService : IPageBuilderService
         }
 
         return result;
+    }
+
+    private async Task<bool> TableExistsAsync(string tableName)
+    {
+        using var conn = _dapperContext.CreateConnection();
+        if (conn is SqlConnection sqlConn)
+        {
+            await sqlConn.OpenAsync();
+            using var cmd = sqlConn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(1) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = @TableName AND TABLE_TYPE = 'BASE TABLE'";
+            cmd.Parameters.Add(new SqlParameter("@TableName", SqlDbType.NVarChar, 128) { Value = tableName });
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0;
+        }
+        return false;
     }
 
     private async Task ExecuteSqlBatchAsync(string sql)
@@ -671,7 +695,7 @@ public class PageBuilderService : IPageBuilderService
         sb.AppendLine($"        ORDER BY src.[{pk}] DESC");
         sb.AppendLine("        OFFSET @Offset ROWS FETCH NEXT @Take ROWS ONLY");
         sb.AppendLine("    )");
-        sb.AppendLine($"    SELECT t.[{pk}] AS [Id], t.[{pk}],");
+        sb.AppendLine($"    SELECT CAST(t.[{pk}] AS NVARCHAR(100)) AS [PrimaryKeyValue], t.[{pk}],");
         foreach (var f in fields)
         {
             sb.AppendLine($"           t.[{f.ColumnName}],");
@@ -738,6 +762,7 @@ public class PageBuilderService : IPageBuilderService
         sb.AppendLine();
         sb.AppendLine($"public class {module}SetupViewModel : BaseViewModel");
         sb.AppendLine("{");
+        sb.AppendLine("    public string? PrimaryKeyValue { get; set; }");
         foreach (var f in fields)
         {
             sb.AppendLine($"    public {MapCSharpType(f.SqlType, f.IsRequired)} {f.ColumnName} {{ get; set; }}");
@@ -770,9 +795,9 @@ namespace GCTL.Service.{module};
 public interface I{module}Service
 {{
     Task<(List<{module}SetupViewModel> Data, int TotalRecords)> GetPaginatedAsync(string? search, int page, int pageSize, string? sortColumn, string? sortDirection);
-    Task<{module}SetupViewModel?> GetByIdAsync(int id);
+    Task<{module}SetupViewModel?> GetByIdAsync(string id);
     Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model);
-    Task<(bool Success, string Message)> DeleteAsync(List<int> ids, string? deletedBy, string? ip, string? mac);
+    Task<(bool Success, string Message)> DeleteAsync(List<string> ids, string? deletedBy, string? ip, string? mac);
 }}
 ";
     }
@@ -780,6 +805,7 @@ public interface I{module}Service
     private static string BuildServiceCode(
         string module,
         string entityName,
+        string tableName,
         string pk,
         List<PageFieldDto> fields,
         List<PageJoinDto> joins,
@@ -787,11 +813,52 @@ public interface I{module}Service
         string queryMode,
         string? customSpName)
     {
+        var insertCols = string.Join(", ", fields.Select(f => $"[{f.ColumnName}]"));
+        var insertVals = string.Join(", ", fields.Select(f => $"@{f.ColumnName}"));
+        var updateSets = string.Join(", ", fields.Select(f => $"[{f.ColumnName}] = @{f.ColumnName}"));
+        var dapperCrudMethods = $@"    public async Task<{module}SetupViewModel?> GetByIdAsync(string id)
+    {{
+        if (string.IsNullOrWhiteSpace(id)) return null;
+        using var conn = _dapperContext.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<{module}SetupViewModel>(
+            ""SELECT TOP 1 CAST([{pk}] AS NVARCHAR(100)) AS PrimaryKeyValue, * FROM [dbo].[{tableName}] WITH (NOLOCK) WHERE CAST([{pk}] AS NVARCHAR(100)) = @Id"",
+            new {{ Id = id.Trim() }});
+    }}
+
+    public async Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model)
+    {{
+        using var conn = _dapperContext.CreateConnection();
+        var key = model.PrimaryKeyValue?.Trim();
+        var exists = !string.IsNullOrEmpty(key) && await conn.ExecuteScalarAsync<int>(
+            ""SELECT COUNT(1) FROM [dbo].[{tableName}] WHERE CAST([{pk}] AS NVARCHAR(100)) = @Id"",
+            new {{ Id = key }}) > 0;
+
+        if (exists)
+        {{
+            await conn.ExecuteAsync(
+                ""UPDATE [dbo].[{tableName}] SET {updateSets}, [ModifyDate] = GETDATE() WHERE CAST([{pk}] AS NVARCHAR(100)) = @PrimaryKeyValue"",
+                model);
+            return (true, ""Updated successfully."");
+        }}
+
+        await conn.ExecuteAsync(
+            ""INSERT INTO [dbo].[{tableName}] ({insertCols}, [LDate]) VALUES ({insertVals}, GETDATE())"",
+            model);
+        return (true, ""Saved successfully."");
+    }}
+
+    public async Task<(bool Success, string Message)> DeleteAsync(List<string> ids, string? deletedBy, string? ip, string? mac)
+    {{
+        if (ids == null || ids.Count == 0) return (false, ""No items selected."");
+        using var conn = _dapperContext.CreateConnection();
+        await conn.ExecuteAsync(""DELETE FROM [dbo].[{tableName}] WHERE CAST([{pk}] AS NVARCHAR(100)) IN @Ids"", new {{ Ids = ids }});
+        return (true, ""Deleted successfully."");
+    }}";
         if (string.Equals(queryMode, "LINQ", StringComparison.OrdinalIgnoreCase))
         {
             var joinLines = new StringBuilder();
             var selectLines = new StringBuilder();
-            selectLines.AppendLine($"            Id = t.{pk},");
+            selectLines.AppendLine($"            PrimaryKeyValue = t.{pk}.ToString(),");
             foreach (var f in fields)
             {
                 selectLines.AppendLine($"            {f.ColumnName} = t.{f.ColumnName},");
@@ -862,7 +929,7 @@ public class {module}Service : I{module}Service
 
         var total = await query.CountAsync();
         var data = await query
-            .OrderByDescending(x => x.Id)
+            .OrderByDescending(x => x.PrimaryKeyValue)
             .Skip((Math.Max(1, page) - 1) * Math.Max(1, pageSize))
             .Take(Math.Max(1, pageSize))
             .ToListAsync();
@@ -870,14 +937,7 @@ public class {module}Service : I{module}Service
         return (data, total);
     }}
 
-    public Task<{module}SetupViewModel?> GetByIdAsync(int id)
-        => Task.FromResult<{module}SetupViewModel?>(new {module}SetupViewModel {{ Id = id }});
-
-    public Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model)
-        => Task.FromResult((true, ""Saved successfully.""));
-
-    public Task<(bool Success, string Message)> DeleteAsync(List<int> ids, string? deletedBy, string? ip, string? mac)
-        => Task.FromResult((true, ""Deleted successfully.""));
+    {dapperCrudMethods}
 }}
 ";
         }
@@ -913,14 +973,7 @@ public class {module}Service : I{module}Service
         return (rows, total);
     }}
 
-    public Task<{module}SetupViewModel?> GetByIdAsync(int id)
-        => Task.FromResult<{module}SetupViewModel?>(new {module}SetupViewModel {{ Id = id }});
-
-    public Task<(bool Success, string Message)> SaveAsync({module}SetupViewModel model)
-        => Task.FromResult((true, ""Saved successfully.""));
-
-    public Task<(bool Success, string Message)> DeleteAsync(List<int> ids, string? deletedBy, string? ip, string? mac)
-        => Task.FromResult((true, ""Deleted successfully.""));
+{dapperCrudMethods}
 }}
 ";
     }
@@ -962,7 +1015,7 @@ public class {module}Controller : BaseController
     }}
 
     [HttpGet]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(string id)
     {{
         var item = await _service.GetByIdAsync(id);
         return Json(item);
@@ -978,7 +1031,7 @@ public class {module}Controller : BaseController
 
     [HttpPost]
     [ModulePermission(PermissionType.Delete)]
-    public async Task<IActionResult> Delete([FromBody] List<int> ids)
+    public async Task<IActionResult> Delete([FromBody] List<string> ids)
     {{
         var (success, message) = await _service.DeleteAsync(ids, LoginInfo?.Username, LoginInfo?.IPAddress, LoginInfo?.MacAddress);
         return Json(new {{ isSuccess = success, message }});
@@ -1030,7 +1083,7 @@ public class {module}Controller : BaseController
         var sb = new StringBuilder();
         sb.AppendLine($"@model GCTL.Core.ViewModels.{module}.{module}SetupViewModel");
         sb.AppendLine($"<form id=\"{camel}-form\" class=\"card p-3\">");
-        sb.AppendLine("    <input type=\"hidden\" asp-for=\"Id\" />");
+        sb.AppendLine("    <input type=\"hidden\" asp-for=\"PrimaryKeyValue\" />");
         sb.AppendLine("    <div class=\"row g-2\">");
         foreach (var f in fields)
         {
@@ -1114,7 +1167,7 @@ public class {module}Controller : BaseController
         sb.AppendLine("    ShowCheckbox = true,");
         sb.AppendLine($"    CheckboxClass = \"{camel}-checkbox\",");
         sb.AppendLine($"    CheckAllId = \"{camel}-check-all\",");
-        sb.AppendLine("    CheckColumnData = \"id\",");
+        sb.AppendLine("    CheckColumnData = \"primaryKeyValue\",");
         sb.AppendLine("    Columns = new()");
         sb.AppendLine("    {");
         sb.AppendLine($"        new() {{ Data = \"{pkProp}\", Header = \"{pk}\", Align = \"{def.PkBodyAlign}\", IsEditLink = {(def.PkIsEditLink ? "true" : "false")}, EditSelectorClass = \"js-{camel}-edit\" }},");
@@ -1173,7 +1226,7 @@ public class {module}Controller : BaseController
         if (!id) return;
         $.get('/{module}/GetById', {{ id: id }}, function (item) {{
             if (!item) return;
-            $('#Id').val(item.id ?? item.{pkProp} ?? id);
+            $('#PrimaryKeyValue').val(item.primaryKeyValue ?? item.{pkProp} ?? id);
 {populateLines.ToString().TrimEnd()}
         }});
     }});
@@ -1183,7 +1236,7 @@ public class {module}Controller : BaseController
             if (res.isSuccess) {{
                 toastr.success(res.message);
                 $('#{camel}-form')[0].reset();
-                $('#Id').val('');
+                $('#PrimaryKeyValue').val('');
                 reloadGrid();
             }} else {{
                 toastr.error(res.message);
@@ -1193,14 +1246,14 @@ public class {module}Controller : BaseController
 
     $(document).on('click', '.js-{camel}-clear', function () {{
         $('#{camel}-form')[0].reset();
-        $('#Id').val('');
+        $('#PrimaryKeyValue').val('');
     }});
 
     $(document).on('click', '.js-{camel}-delete', function () {{
         var ids = [];
         $('.{camel}-checkbox:checked').each(function () {{
-            var v = parseInt($(this).val(), 10);
-            if (!isNaN(v)) ids.push(v);
+            var v = $(this).val();
+            if (v) ids.push(String(v));
         }});
         if (ids.length === 0) {{
             toastr.warning('Please select at least one record to delete.');

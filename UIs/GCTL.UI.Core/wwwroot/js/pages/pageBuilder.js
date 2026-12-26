@@ -1065,10 +1065,14 @@ $(function () {
             } else {
                 params.forEach(function (p) {
                     var isDate = /date/i.test(p.dataType || '');
+                    var defVal = '';
+                    if (/^@?PageNumber$/i.test(p.name)) defVal = '1';
+                    else if (/^@?PageSize$/i.test(p.name)) defVal = '10';
+                    else if (/^@?SortDirection$/i.test(p.name)) defVal = 'DESC';
                     $c.append(`
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold mb-1">${p.name} <span class="text-muted">(${p.dataType})</span></label>
-                            <input type="text" class="form-control form-control-sm sp-param-input ${isDate ? 'custom-datepicker' : ''}" data-param="${p.name}" data-type="${p.dataType}" placeholder="${isDate ? 'YYYY-MM-DD' : 'NULL (optional)'}" />
+                            <input type="text" class="form-control form-control-sm sp-param-input ${isDate ? 'custom-datepicker' : ''}" data-param="${p.name}" data-type="${p.dataType}" value="${defVal}" placeholder="${isDate ? 'YYYY-MM-DD' : 'NULL (optional)'}" />
                         </div>
                     `);
                 });
@@ -1258,6 +1262,7 @@ $(function () {
             menuTitle: $('#MenuTitle').val().trim(),
             menuIcon: $('#MenuIcon').val().trim(),
             createMenu: $('#CreateMenu').is(':checked'),
+            allowAlterExistingTable: $('#AllowAlterExistingTable').is(':checked'),
             queryMode: $('#QueryMode').val() || 'SP',
             storedProcedureName: $('#LinkedSpName').val().trim(),
             gridPosition: $('#GridPosition').val() || 'Right',

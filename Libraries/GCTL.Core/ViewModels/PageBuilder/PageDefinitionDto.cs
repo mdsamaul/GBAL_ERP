@@ -11,6 +11,7 @@ public class PageDefinitionDto : BaseViewModel
     public string MenuIcon { get; set; } = "fas fa-layer-group";
     public bool CreateMenu { get; set; } = true;
     public bool ExecuteSqlOnDb { get; set; } = false;
+    public bool AllowAlterExistingTable { get; set; } = false;
     public bool WriteFilesToProject { get; set; } = false;
     public string QueryMode { get; set; } = "SP"; // SP or LINQ
     public string? StoredProcedureName { get; set; }
