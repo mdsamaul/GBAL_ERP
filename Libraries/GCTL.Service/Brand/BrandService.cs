@@ -24,7 +24,7 @@ public class BrandService : IBrandService
             new { SearchTerm = search, PageNumber = page, PageSize = pageSize, SortColumn = sortColumn ?? "AutoId", SortDirection = sortDirection ?? "DESC" },
             commandType: CommandType.StoredProcedure)).ToList();
 
-        var total = rows.Count;
+        var total = rows.FirstOrDefault()?.TotalRecords ?? rows.Count;
         return (rows, total);
     }
 

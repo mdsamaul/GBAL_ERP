@@ -1,0 +1,134 @@
+﻿@model GCTL.Core.ViewModels.Company.CompanySetupViewModel
+<form id="company-form" class="card p-3">
+    <input type="hidden" asp-for="Id" />
+    <div class="row g-2">
+    <div class="col-md-3 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="CompanyName" class="form-label small fw-semibold">Company Name</label>
+        </div>
+        <input asp-for="CompanyName" class="form-control form-control-sm" style="height: 28px;" />
+    </div>
+    <div class="col-md-4 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="ImgTitle" class="form-label small fw-semibold">Img Title</label>
+        </div>
+        <input asp-for="ImgTitle" class="form-control form-control-sm" style="height: 28px;" />
+    </div>
+    <div class="col-md-2 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="CompanyShortName" class="form-label small fw-semibold">Company Short Name</label>
+        </div>
+        <input asp-for="CompanyShortName" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="Address1" class="form-label small fw-semibold">Address1</label>
+        </div>
+        <input asp-for="Address1" class="form-control form-control-sm" style="height: 84px;" />
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="Address2" class="form-label small fw-semibold">Address2</label>
+        </div>
+        <textarea asp-for="Address2" class="form-control form-control-sm" style="height: 84px;"></textarea>
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="ZipCode" class="form-label small fw-semibold">Zip Code</label>
+        </div>
+        <textarea asp-for="ZipCode" class="form-control form-control-sm" style="height: 84px;"></textarea>
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="City" class="form-label small fw-semibold">City</label>
+        </div>
+        <input asp-for="City" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="State" class="form-label small fw-semibold">State</label>
+        </div>
+        <input asp-for="State" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="Country" class="form-label small fw-semibold">Country</label>
+        </div>
+        <textarea asp-for="Country" class="form-control form-control-sm" style="height: 84px;"></textarea>
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="Phone1" class="form-label small fw-semibold">Phone1</label>
+        </div>
+        <input asp-for="Phone1" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="Phone2" class="form-label small fw-semibold">Phone2</label>
+        </div>
+        <input asp-for="Phone2" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="Fax" class="form-label small fw-semibold">Fax</label>
+        </div>
+        <input asp-for="Fax" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="HotLine" class="form-label small fw-semibold">Hot Line</label>
+        </div>
+        <input asp-for="HotLine" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="Email" class="form-label small fw-semibold">Email</label>
+        </div>
+        <input asp-for="Email" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="URL" class="form-label small fw-semibold">URL</label>
+        </div>
+        <textarea asp-for="URL" class="form-control form-control-sm" style="height: 84px;"></textarea>
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="RegNo" class="form-label small fw-semibold">Reg No</label>
+        </div>
+        <input asp-for="RegNo" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="TIN" class="form-label small fw-semibold">TIN</label>
+        </div>
+        <input asp-for="TIN" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="BackImage" class="form-label small fw-semibold">Back Image</label>
+        </div>
+        <textarea asp-for="BackImage" class="form-control form-control-sm" style="height: 84px;"></textarea>
+    </div>
+    <div class="col-md-6 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="BaseCurrency" class="form-label small fw-semibold">Base Currency</label>
+        </div>
+        <input asp-for="BaseCurrency" class="form-control form-control-sm" style="height: 36px;" />
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="CompanyBanglaName" class="form-label small fw-semibold">Company Bangla Name</label>
+        </div>
+        <textarea asp-for="CompanyBanglaName" class="form-control form-control-sm" style="height: 84px;"></textarea>
+    </div>
+    <div class="col-md-12 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <label asp-for="AddressBangla" class="form-label small fw-semibold">Address Bangla</label>
+        </div>
+        <textarea asp-for="AddressBangla" class="form-control form-control-sm" style="height: 84px;"></textarea>
+    </div>
+    </div>
+    <partial name="_Auditing" model="Model" />
+    @await Html.PartialAsync("_Toolbars", new GCTL.UI.Core.ViewModels.ToobarModel { IsPlain = true, ShowSave = true, ShowClear = true, SaveBtnClass = "js-company-save", ClearBtnClass = "js-company-clear" })
+</form>

@@ -32,6 +32,13 @@ public class BrandController : BaseController
         return Json(new { draw, recordsTotal = total, recordsFiltered = total, data });
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var item = await _service.GetByIdAsync(id);
+        return Json(item);
+    }
+
     [HttpPost]
     [ModulePermission(PermissionType.Add)]
     public async Task<IActionResult> Save(BrandSetupViewModel model)
