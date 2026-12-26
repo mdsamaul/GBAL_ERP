@@ -718,7 +718,6 @@ $(function () {
             $('#fieldsTable tbody tr').eq(idx).find('.f-head-align').val(align);
         }
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
     $(document).on('click', '.js-col-body-align', function () {
@@ -731,7 +730,6 @@ $(function () {
             $('#fieldsTable tbody tr').eq(idx).find('.f-body-align').val(align);
         }
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
     $(document).on('click', '.js-col-link', function () {
@@ -744,39 +742,34 @@ $(function () {
             $chk.prop('checked', !$chk.is(':checked'));
         }
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
     $(document).on('click', '.js-preview-edit-link', function () {
         toastr.info('Runtime-এ এই লিংকে ক্লিক করলে /GetById থেকে ডেটা এনে বাম/উপরের Setup ফর্মে অটো-পপুলেট হবে।');
     });
 
-    $('#GridHeaderBgType').on('change', function () {
+    $(document).on('change', '#GridHeaderBgType', function () {
         if ($(this).val() === 'Gradient') $('#GridHeaderGradientEnd').show();
         else $('#GridHeaderGradientEnd').hide();
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
-    $('#GridHeaderAlign').on('change', function () {
+    $(document).on('change', '#GridHeaderAlign', function () {
         var val = $(this).val();
         pkGridState.headAlign = val;
         $('#fieldsTable tbody tr .f-head-align').val(val);
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
-    $('#GridBodyAlign').on('change', function () {
+    $(document).on('change', '#GridBodyAlign', function () {
         var val = $(this).val();
         pkGridState.bodyAlign = val;
         $('#fieldsTable tbody tr .f-body-align').val(val);
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
     $(document).on('change input', '#GridPosition, #GridHeaderBold, #GridHeaderItalic, #GridHeaderTextColor, #GridHeaderBgColor, #GridHeaderGradientEnd', function () {
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
     // Mouse drag resize handler for Width (col-md-1..12) and Height (px)
@@ -858,7 +851,6 @@ $(function () {
     $(document).on('change keyup', '#QueryMode, #LinkedSpName, #PrimaryKeyColumn', function () {
         refreshAllJoinSourceColumns();
         renderVisualGridPreview();
-        initSharedDatePickersIn($row);
     });
 
     // Initial sample fields
@@ -983,6 +975,9 @@ $(function () {
                 (d.joins || []).forEach(function (j) { addJoinRow(j); });
                 $('#computedColsTable tbody').empty();
                 (d.computedColumns || []).forEach(function (c) { addComputedColRow(c); });
+                initSharedDropdownsIn($('#QueryMode, #GridPosition, #GridHeaderAlign, #GridBodyAlign, #GridHeaderBgType, #MenuParentId').parent(), true);
+                refreshAllJoinSourceColumns();
+                refreshCalcColumnPickers();
 
                 if (d.storedProcedureName) {
                     $('#SpCustomName').val(d.storedProcedureName);
@@ -1005,6 +1000,9 @@ $(function () {
             $('#fieldsTable tbody').empty();
             res.fields.forEach(function (f) { addFieldRow(f); });
             $('#joinsTable tbody').empty();
+            $('#computedColsTable tbody').empty();
+            refreshAllJoinSourceColumns();
+            refreshCalcColumnPickers();
 
             if (res.detectedSp) {
                 $('#LinkedSpName').val(res.detectedSp);
@@ -1019,7 +1017,7 @@ $(function () {
         });
     }
 
-    $('#TableNameSelect').on('change', function () {
+    $(document).on('change', '#TableNameSelect', function () {
         var val = $(this).val();
         var $opt = $(this).find('option:selected');
         var hasScreen = $opt.attr('data-has-screen') === 'true';
