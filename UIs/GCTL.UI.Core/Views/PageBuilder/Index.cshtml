@@ -158,9 +158,32 @@
         min-width: 56px;
         width: 56px;
     }
+    .pb-builder-table-wrap {
+        overflow: visible !important;
+    }
+    .pb-builder-table thead th {
+        position: sticky;
+        top: 56px;
+        z-index: 10;
+        background: #f8fafc !important;
+    }
+    .pb-page-root .custom-dd-menu,
+    .pb-page-root .custom-dd-dropdown,
+    .pb-page-root .custom-dd-panel,
+    .pb-page-root .custom-dd-list {
+        z-index: 1015 !important;
+    }
+    .pb-builder-table .custom-dd-wrapper {
+        position: relative;
+        z-index: 20;
+    }
+    .pb-builder-table tr:focus-within {
+        position: relative;
+        z-index: 30;
+    }
 </style>
 
-<div class="container-fluid py-2">
+<div class="container-fluid py-2 pb-page-root">
     @Html.AntiForgeryToken()
     @await Html.PartialAsync("_Toolbars", new GCTL.UI.Core.ViewModels.ToobarModel
     {
@@ -298,7 +321,7 @@
             </div>
         </div>
         <div class="card-body p-2">
-            <div class="table-responsive">
+            <div class="table-responsive pb-builder-table-wrap">
                 <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="fieldsTable">
                 <thead class="table-light">
                     <tr>
@@ -428,7 +451,7 @@
             </div>
         </div>
         <div class="card-body p-2">
-            <div class="table-responsive">
+            <div class="table-responsive pb-builder-table-wrap">
                 <table class="table table-sm table-bordered align-middle mb-2 pb-builder-table" id="joinsTable">
                 <thead class="table-light">
                     <tr>
@@ -483,7 +506,7 @@
             </div>
         </div>
         <div class="card-body p-2">
-            <div class="table-responsive">
+            <div class="table-responsive pb-builder-table-wrap">
                 <table class="table table-sm table-bordered align-middle mb-0 pb-builder-table" id="computedColsTable">
                 <thead class="table-light">
                     <tr>
