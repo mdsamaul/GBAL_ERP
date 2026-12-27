@@ -339,6 +339,7 @@ public class PageBuilderService : IPageBuilderService
         var entityName = ToPascalCase(definition.TableName);
 
         var tableSql = await BuildCreateOrAlterTableSqlAsync(definition.TableName, pk, definition.Fields);
+        var spSql = await BuildStoredProcedureSqlAsync(module, definition.TableName, pk, definition.Fields, definition.Joins, definition.ComputedColumns);
         var result = new PageGenerateResultDto
         {
             Success = true,
@@ -346,7 +347,7 @@ public class PageBuilderService : IPageBuilderService
             SqlScript = tableSql
                 + Environment.NewLine
                 + BuildIndexingSql(definition.TableName, pk, definition.Fields, definition.Joins),
-            StoredProcedureScript = BuildStoredProcedureSql(module, definition.TableName, pk, definition.Fields, definition.Joins, definition.ComputedColumns),
+            StoredProcedureScript = spSql,
             EntityCode = BuildEntityCode(entityName, definition.Fields),
             ViewModelCode = BuildViewModelCode(module, definition.Fields, definition.Joins, definition.ComputedColumns),
             InterfaceCode = BuildInterfaceCode(module),
@@ -649,7 +650,7 @@ public class PageBuilderService : IPageBuilderService
         return sb.ToString();
     }
 
-    private static string BuildStoredProcedureSql(
+    private async Task<string> BuildStoredProcedureSqlAsync(
         string module,
         string tableName,
         string pk,
@@ -657,6 +658,11 @@ public class PageBuilderService : IPageBuilderService
         List<PageJoinDto> joins,
         List<PageComputedColumnDto>? computedColumns = null)
     {
+        var existingCols = (await GetTableColumnsAsync(tableName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool tableExists = existingCols.Count > 0;
+        bool hasLUser = !tableExists || existingCols.Contains("LUser");
+        bool hasLDate = !tableExists || existingCols.Contains("LDate");
+
         var sb = new StringBuilder();
         sb.AppendLine($"CREATE OR ALTER PROCEDURE [dbo].[usp_{module}_GetPaginated]");
         sb.AppendLine("    @SearchTerm NVARCHAR(200) = NULL,");
@@ -672,12 +678,43 @@ public class PageBuilderService : IPageBuilderService
         sb.AppendLine("    DECLARE @Take INT = CASE WHEN @PageSize IS NULL OR @PageSize < 1 THEN 10 ELSE @PageSize END;");
         sb.AppendLine("    DECLARE @Offset INT = (@Page - 1) * @Take;");
         sb.AppendLine("    DECLARE @Search NVARCHAR(202) = CASE WHEN @SearchTerm IS NULL OR LTRIM(RTRIM(@SearchTerm)) = N'' THEN NULL ELSE N'%' + LTRIM(RTRIM(@SearchTerm)) + N'%' END;");
+        sb.AppendLine("    DECLARE @TotalRecords INT = 0;");
         sb.AppendLine();
-        sb.AppendLine("    ;WITH FilteredIds AS (");
-        sb.AppendLine($"        SELECT src.[{pk}], COUNT(1) OVER() AS TotalRecords");
-        sb.AppendLine($"        FROM [dbo].[{tableName}] src WITH (NOLOCK)");
 
         var searchable = fields.Where(f => f.IsSearchable).ToList();
+        string whereClause = string.Empty;
+        if (searchable.Count > 0)
+        {
+            var wSb = new StringBuilder();
+            wSb.AppendLine("        WHERE (");
+            for (var i = 0; i < searchable.Count; i++)
+            {
+                var orOp = i < searchable.Count - 1 ? " OR" : "";
+                var colExpr = searchable[i].SqlType.StartsWith("nvarchar", StringComparison.OrdinalIgnoreCase)
+                    ? $"src.[{searchable[i].ColumnName}]"
+                    : $"CONVERT(NVARCHAR(50), src.[{searchable[i].ColumnName}])";
+                wSb.AppendLine($"            {colExpr} LIKE @Search{orOp}");
+            }
+            wSb.Append("        )");
+            whereClause = wSb.ToString();
+        }
+
+        sb.AppendLine("    IF @Search IS NULL");
+        sb.AppendLine("    BEGIN");
+        sb.AppendLine($"        SELECT @TotalRecords = ISNULL(SUM(p.rows), 0) FROM sys.partitions p WHERE p.object_id = OBJECT_ID(N'[dbo].[{tableName}]') AND p.index_id IN (0, 1);");
+        sb.AppendLine("    END");
+        if (searchable.Count > 0)
+        {
+            sb.AppendLine("    ELSE");
+            sb.AppendLine("    BEGIN");
+            sb.AppendLine($"        SELECT @TotalRecords = COUNT(1) FROM [dbo].[{tableName}] src WITH (NOLOCK)");
+            sb.AppendLine(whereClause);
+            sb.AppendLine("    END");
+        }
+        sb.AppendLine();
+        sb.AppendLine("    ;WITH FilteredIds AS (");
+        sb.AppendLine($"        SELECT src.[{pk}]");
+        sb.AppendLine($"        FROM [dbo].[{tableName}] src WITH (NOLOCK)");
         if (searchable.Count > 0)
         {
             sb.AppendLine("        WHERE (@Search IS NULL OR (");
@@ -714,7 +751,9 @@ public class PageBuilderService : IPageBuilderService
                 sb.AppendLine($"           ({c.SqlExpression}) AS [{c.ColumnName}],");
             }
         }
-        sb.AppendLine("           t.[LUser], t.[LDate], f.TotalRecords");
+        if (hasLUser) sb.AppendLine("           t.[LUser],");
+        if (hasLDate) sb.AppendLine("           t.[LDate],");
+        sb.AppendLine("           @TotalRecords AS TotalRecords");
         sb.AppendLine("    FROM FilteredIds f");
         sb.AppendLine($"    INNER JOIN [dbo].[{tableName}] t WITH (NOLOCK) ON t.[{pk}] = f.[{pk}]");
         foreach (var j in joins)
@@ -835,19 +874,25 @@ public interface I{module}Service
                 ""SELECT COUNT(1) FROM [dbo].[{tableName}] WHERE CAST([{pk}] AS NVARCHAR(100)) = @Id"",
                 new {{ Id = key }}) > 0;
 
-            var identityCols = (await conn.QueryAsync<string>(
-                ""SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @Tbl AND COLUMNPROPERTY(OBJECT_ID(@Tbl), COLUMN_NAME, 'IsIdentity') = 1"",
-                new {{ Tbl = ""{tableName}"" }})).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var colMeta = (await conn.QueryAsync<(string ColName, int IsIdentity)>(
+                ""SELECT COLUMN_NAME, ISNULL(COLUMNPROPERTY(OBJECT_ID(@Tbl), COLUMN_NAME, 'IsIdentity'), 0) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @Tbl"",
+                new {{ Tbl = ""{tableName}"" }})).ToList();
+
+            var allTableCols = colMeta.Select(x => x.ColName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var identityCols = colMeta.Where(x => x.IsIdentity == 1).Select(x => x.ColName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var pkIsIdentity = identityCols.Contains(""{pk}"");
-            var editableCols = new[] {{ {fieldColsCsv} }}.Where(c => !identityCols.Contains(c)).ToList();
+            var editableCols = new[] {{ {fieldColsCsv} }}.Where(c => !identityCols.Contains(c) && allTableCols.Contains(c)).ToList();
 
             if (exists)
             {{
                 if (editableCols.Count == 0) return (true, ""Updated successfully."");
-                var setClause = string.Join("", "", editableCols.Select(c => $""[{{c}}] = @{{c}}""));
+                var setParts = editableCols.Select(c => $""[{{c}}] = @{{c}}"").ToList();
+                if (allTableCols.Contains(""ModifyDate"")) setParts.Add(""[ModifyDate] = GETDATE()"");
+                if (allTableCols.Contains(""UpdatedAt"")) setParts.Add(""[UpdatedAt] = GETDATE()"");
+                var setClause = string.Join("", "", setParts);
                 await conn.ExecuteAsync(
-                    $""UPDATE [dbo].[{tableName}] SET {{setClause}}, [ModifyDate] = GETDATE() WHERE CAST([{pk}] AS NVARCHAR(100)) = @PrimaryKeyValue"",
+                    $""UPDATE [dbo].[{tableName}] SET {{setClause}} WHERE CAST([{pk}] AS NVARCHAR(100)) = @PrimaryKeyValue"",
                     model);
                 return (true, ""Updated successfully."");
             }}
@@ -869,8 +914,8 @@ public interface I{module}Service
                 insertCols.Add($""[{{c}}]"");
                 insertVals.Add($""@{{c}}"");
             }}
-            insertCols.Add(""[LDate]"");
-            insertVals.Add(""GETDATE()"");
+            if (allTableCols.Contains(""LDate"")) {{ insertCols.Add(""[LDate]""); insertVals.Add(""GETDATE()""); }}
+            if (allTableCols.Contains(""CreatedAt"")) {{ insertCols.Add(""[CreatedAt]""); insertVals.Add(""GETDATE()""); }}
 
             await conn.ExecuteAsync(
                 $""INSERT INTO [dbo].[{tableName}] ({{string.Join("", "", insertCols)}}) VALUES ({{string.Join("", "", insertVals)}})"",
@@ -1614,7 +1659,7 @@ public class {module}Controller : BaseController
 
         var module = definition.ModuleName.Trim();
         var spName = $"dbo.usp_{module}_GetPaginated";
-        var spSql = BuildStoredProcedureSql(module, definition.TableName.Trim(), pk, definition.Fields, definition.Joins, definition.ComputedColumns);
+        var spSql = await BuildStoredProcedureSqlAsync(module, definition.TableName.Trim(), pk, definition.Fields, definition.Joins, definition.ComputedColumns);
         var indexSql = BuildIndexingSql(definition.TableName.Trim(), pk, definition.Fields, definition.Joins);
 
         try

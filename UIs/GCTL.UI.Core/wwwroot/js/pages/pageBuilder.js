@@ -942,9 +942,19 @@ $(function () {
         }
     });
 
+    var latestTableReq = 0;
+
     function loadDesignOrSchemaForTable(tableName) {
         if (!tableName) return;
+        var reqId = ++latestTableReq;
+        $('#LinkedSpName').val('');
+        $('#SpCustomName').val('');
+        $('#spParamsContainer').empty();
+        $('#spSqlEditor').val('');
+        $('#spSqlEditorWrap').hide();
+
         $.get('/PageBuilder/GetTableDesign', { tableName: tableName }, function (res) {
+            if (reqId !== latestTableReq) return;
             if (res && res.hasSavedDesign && res.design) {
                 var d = res.design;
                 $('#ModuleName').val(d.moduleName || toModuleName(tableName));
